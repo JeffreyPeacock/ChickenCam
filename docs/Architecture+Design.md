@@ -94,7 +94,7 @@ The four tasks are from AD-03, which is proposed. The priorities and stack sizes
 | Capture | 1 | 6 | 4 KB | the next frame from the driver |
 | Stream | no fixed core | 5 | 4 KB | a frame in the queue, then the socket |
 | Control | no fixed core | 5 | 4 KB | a request or a command on the control port |
-| Analysis | 1 | 3 | 6 KB | a timer, or a frame if AD-07 stays |
+| Analysis | 1 | 3 | 6 KB | a frame, for motion (AD-07) and light |
 
 - All priorities are below TCP/IP, so the application cannot delay the network.
 - Capture is the highest, because a late capture loses a frame. It does little work, so it does not keep the other tasks waiting.
@@ -154,7 +154,7 @@ The test did not use the camera or WiFi. A test of the four tasks with both of t
 | AD-04 | Discard old frames when a viewer is slow | proposed | [#5](https://github.com/JeffreyPeacock/ChickenCam/issues/5) |
 | AD-05 | A second HTTP server instance for the stream | accepted | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
 | AD-06 | Sensor exposure and gain as the light measurement | proposed | [#8](https://github.com/JeffreyPeacock/ChickenCam/issues/8) |
-| AD-07 | Motion detection by frame comparison in the coop | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
+| AD-07 | Motion detection by frame comparison in the coop | accepted | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 | AD-08 | A PIR sensor and a lamp at the run | proposed | [#10](https://github.com/JeffreyPeacock/ChickenCam/issues/10) |
 | AD-09 | 1024x768 for live video, 2048x1536 for still images | proposed | [#12](https://github.com/JeffreyPeacock/ChickenCam/issues/12) |
 | AD-10 | Constant power at both devices, no battery | accepted | none |
@@ -163,7 +163,7 @@ The test did not use the camera or WiFi. A test of the four tasks with both of t
 | AD-13 | The cameras are on an isolated network | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | AD-14 | One stream for each camera, and a gateway for all viewers | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | AD-15 | Internet access through a VPS and a tunnel | accepted | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
-| AD-16 | A PIR sensor for motion detection in the coop, in place of AD-07 | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
+| AD-16 | A PIR sensor for motion detection in the coop, possible later in place of AD-07 | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 
 ### AD-01: C and C++ for all application code
 
@@ -241,7 +241,7 @@ This matters most for the run at dawn, at dusk and in shade. The light in the co
 
 ### AD-07: Motion detection by frame comparison in the coop
 
-Status: proposed, 2026-12-28
+Status: accepted, 2026-12-29. This is the first method, because the owner has no PIR sensor now.
 
 Decision: Keep the camera on at a low frame rate and compare each frame with the previous one. The camera library can decode a JPEG at one eighth of its size, so a 1024x768 frame becomes 128x96 pixels. Start the stream when enough pixels change, and stop it after a period with no motion.
 
@@ -359,7 +359,9 @@ Reason: The address of the home internet connection stays hidden from viewers, a
 
 ### AD-16: A PIR sensor for motion detection in the coop
 
-Status: proposed, 2026-12-29
+Status: proposed, 2026-12-29. The owner has no PIR sensor now, so AD-07 comes first. Decide this after a sensor is available.
+
+The code that starts and stops the stream must not depend on the method. A PIR sensor can then replace the frame comparison with no change to the stream.
 
 Decision: Connect a PIR sensor to one GPIO of the coop camera. Its output causes an interrupt, and the interrupt wakes the task that starts the stream. If the owner accepts this, it replaces AD-07.
 
