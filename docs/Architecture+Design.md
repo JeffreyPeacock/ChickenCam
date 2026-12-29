@@ -26,7 +26,7 @@ This document records the requirements, the architecture and each design decisio
 
 There are two cameras with the same hardware. Each camera captures images, measures light and motion, and serves one stream over WiFi.
 
-The cameras are intended for an isolated network, a DMZ (a network that is separated from the home network). A gateway on the same network connects to each camera and serves the web page. All viewers see the same stream from the gateway. See AD-12 to AD-14.
+The cameras are intended for an isolated network that contains only IoT devices. A gateway on the same network connects to each camera and serves the web page. All viewers see the same stream from the gateway. See AD-12 to AD-14.
 
 ```text
 coop camera --- one MJPEG stream ---+
@@ -36,6 +36,32 @@ run camera  --- one MJPEG stream ---+
 ```
 
 A camera can also operate without the gateway. The browser then connects to the camera directly, and one viewer is possible at a time.
+
+### Example deployment
+
+This is the deployment that the owner plans. It is an example. A person who uses this code can select a different one, for example a camera with no gateway and no internet access.
+
+```text
+ home, IoT network only                                  internet
+
+ cameras ---> gateway (Raspberry Pi) ===tunnel===> VPS ---> viewers
+              web page, one stream                 public
+              from each camera                     address
+```
+
+| Part | Task |
+|---|---|
+| IoT network | contains only IoT devices, which are a security risk. It has no access to the network of the laptops, tablets and desktops. |
+| Cameras | capture the images and serve one stream each. They have no port that is open to the internet. |
+| Gateway, a Raspberry Pi or a similar device | connects to the cameras, serves the web page and the stream |
+| Tunnel, WireGuard | connects the gateway to the VPS |
+| VPS, a rented server in the cloud | has the public address that viewers use |
+
+Each part has only the work and the access that it needs. Viewers see the address of the VPS, not the address of the home internet connection.
+
+- The camera has a 2.4 GHz radio only. If the IoT devices have separate 2.4 GHz and 5 GHz networks, the camera must use the 2.4 GHz network.
+- The gateway starts the tunnel, so the home router needs no open port.
+- The web page is visible from the internet, so it needs access control, see OD-8.
 
 ### Threads
 
@@ -68,9 +94,10 @@ These values come from the installed SDK (Arduino core 2.0.17):
 | AD-09 | 1024x768 for live video, 2048x1536 for still images | proposed | [#12](https://github.com/JeffreyPeacock/ChickenCam/issues/12) |
 | AD-10 | Constant power at both devices, no battery | accepted | none |
 | AD-11 | One application for both cameras, with a role setting | accepted | [#7](https://github.com/JeffreyPeacock/ChickenCam/issues/7) |
-| AD-12 | MJPEG over HTTP as the stream method | proposed | [#1](https://github.com/JeffreyPeacock/ChickenCam/issues/1) |
+| AD-12 | MJPEG over HTTP as the stream method | proposed | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
 | AD-13 | The cameras are on an isolated network | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
-| AD-14 | One stream for each camera, and a gateway for all viewers | proposed | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| AD-14 | One stream for each camera, and a gateway for all viewers | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| AD-15 | Internet access through a VPS and a tunnel | accepted | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
 
 ### AD-01: C and C++ for all application code
 
@@ -221,7 +248,7 @@ Other methods that were examined:
 
 Status: accepted, 2026-12-28
 
-Decision: The cameras are intended for an isolated network, separated from the home network.
+Decision: The cameras are intended for an isolated network that contains only IoT devices.
 
 Reason: The owner set this. A fault or an attack on a camera must not reach other devices.
 
@@ -229,9 +256,9 @@ Do not write addresses, network names or firewall rules in this repository.
 
 ### AD-14: One stream for each camera, and a gateway
 
-Status: proposed, 2026-12-28. The owner described this as likely.
+Status: accepted, 2026-12-28
 
-Decision: Each camera serves one stream client. A gateway on the isolated network connects to the cameras, serves the web page and gives all viewers the same stream. The gateway is possibly a Raspberry Pi 4. The device is not decided.
+Decision: Each camera serves one stream client. A gateway on the isolated network connects to the cameras, serves the web page and gives all viewers the same stream. The gateway is a Raspberry Pi 4 or a similar device.
 
 Reason: Each viewer that connects to a camera adds its own traffic, about 4.7 Mbit/s at 1024x768. With the gateway, the WiFi traffic does not increase with the number of viewers.
 
@@ -242,14 +269,27 @@ Reason: Each viewer that connects to a camera adds its own traffic, about 4.7 Mb
 - AD-07 can move to the gateway, see OD-5.
 - AD-01 applies to the camera application. Existing software can be sufficient for the gateway.
 
+### AD-15: Internet access through a VPS and a tunnel
+
+Status: accepted, 2026-12-28
+
+Decision: Viewers on the internet connect to a VPS. A WireGuard tunnel connects the VPS to the gateway.
+
+Reason: The address of the home internet connection stays hidden from viewers, and the cameras have no contact with the internet.
+
+- The details of the tunnel are not written yet. They follow a tunnel that is in use for a different application.
+- If the VPS only forwards connections, each viewer adds one stream to the upload traffic of the home connection, about 4.7 Mbit/s at 1024x768. If the VPS receives one stream and copies it for the viewers, the upload traffic does not increase. See OD-9.
+
 ## Open decisions
 
 | Number | Question | Effect | Ticket |
 |---|---|---|---|
-| OD-1 | Does the stream go only to a browser that has the page open, or also to a computer that records it? AD-14 answers this if it is accepted: the stream goes to the gateway, and recording is a function of the gateway. | the whole stream design, AD-04, AD-05 and AD-07 | [#1](https://github.com/JeffreyPeacock/ChickenCam/issues/1) |
+| OD-1 | Closed on 2026-12-28 by AD-14. The question was: where does the stream go? | none | [#1](https://github.com/JeffreyPeacock/ChickenCam/issues/1) |
 | OD-2 | What must happen when a predator is detected: a message, a recording, a lamp or a sound? | AD-08 | [#11](https://github.com/JeffreyPeacock/ChickenCam/issues/11) |
 | OD-3 | Closed on 2026-12-28 by AD-10. The question was: is there mains power at the coop and at the run? | none | none |
 | OD-4 | Is the WiFi signal sufficient at both locations? Measure it there. | image size and frame rate | [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3) |
 | OD-5 | Does motion detection run on the camera or on the gateway? | AD-07, WiFi traffic | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
-| OD-6 | Which device is the gateway, and does it use existing software or our own program? | AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| OD-6 | Does the gateway use existing software or our own program? | AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | OD-7 | How does a camera report an event, such as a PIR detection, to the gateway? | AD-08, AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| OD-8 | Who can view the web page from the internet, and how do they sign in? | AD-15 | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
+| OD-9 | Is the stream copied for the viewers on the gateway or on the VPS? | AD-15, upload traffic | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
