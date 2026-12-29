@@ -1,5 +1,6 @@
 """Tests camclient against a simulated camera. It needs no hardware."""
 
+import json
 import pathlib
 import subprocess
 import tempfile
@@ -8,6 +9,8 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CLIENT = pathlib.Path(__file__).resolve().parent / "camclient"
+STATUS = {"uptime_s": 1, "text": 'a{b,c:"d\\', "list": [1, -2.5], "empty": {},
+          "camera": {"size": "640x480", "night": None}}
 FRAME = b"\xff\xd8" + b"\r\n\r\nContent-Length: 9\r\n" * 500 + b"\xff\xd9"
 
 
@@ -28,7 +31,7 @@ class Camera(BaseHTTPRequestHandler):
     def do_GET(self):
         Camera.requests.append(("GET", self.path))
         if self.path == "/status":
-            self.answer(200, b'{"uptime_s":1}')
+            self.answer(200, json.dumps(STATUS, separators=(",", ":")).encode())
         elif Camera.stream_status != 200:
             self.answer(Camera.stream_status, b"the stream already has a client\n")
         else:
@@ -63,9 +66,12 @@ class ClientTest(unittest.TestCase):
             [CLIENT, "--control-port", port, "--stream-port", port, *args],
             capture_output=True, text=True, timeout=20, check=False)
 
-    def test_status(self):
+    def test_status_is_formatted(self):
         result = self.run_client("127.0.0.1", "status")
-        self.assertEqual((result.returncode, result.stdout), (0, '{"uptime_s":1}\n'))
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(json.loads(result.stdout), STATUS)
+        self.assertIn('\n  "uptime_s": 1,\n', result.stdout)
+        self.assertIn('\n  "camera": {\n    "size": "640x480",\n', result.stdout)
 
     def test_set_sends_all_settings(self):
         result = self.run_client("127.0.0.1", "set", "quality=20", "size=640x480")

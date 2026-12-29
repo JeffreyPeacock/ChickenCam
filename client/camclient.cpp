@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
@@ -173,6 +174,48 @@ std::string control(const Options &o, const char *method, const std::string &pat
   return body;
 }
 
+// Puts each JSON value on its own line, with an indent of two spaces.
+std::string prettyJson(const std::string &json) {
+  std::string out;
+  size_t depth = 0;
+  bool inText = false;
+  const auto newLine = [&] { out += "\n" + std::string(depth * 2, ' '); };
+  for (size_t i = 0; i < json.size(); i++) {
+    const char c = json[i];
+    if (inText) {
+      out += c;
+      if (c == '\\' && i + 1 < json.size()) {
+        out += json[++i];
+      } else if (c == '"') {
+        inText = false;
+      }
+    } else if (c == '{' || c == '[') {
+      out += c;
+      const size_t next = json.find_first_not_of(" \t\r\n", i + 1);
+      if (next != std::string::npos && (json[next] == '}' || json[next] == ']')) {
+        out += json[next];
+        i = next;
+      } else {
+        depth++;
+        newLine();
+      }
+    } else if (c == '}' || c == ']') {
+      if (depth > 0) depth--;
+      newLine();
+      out += c;
+    } else if (c == ',') {
+      out += c;
+      newLine();
+    } else if (c == ':') {
+      out += ": ";
+    } else if (!isspace(static_cast<unsigned char>(c))) {
+      out += c;
+      inText = c == '"';
+    }
+  }
+  return out;
+}
+
 // `words` is a command and its arguments, for example: set quality=20
 std::string runCommand(const Options &o, const std::vector<std::string> &words) {
   if (words.size() == 1 && words[0] == "status") return control(o, "GET", "/status");
@@ -297,7 +340,7 @@ int view(const Options &o) {
     }
     if (words.empty()) continue;
     try {
-      std::cout << runCommand(o, words) << std::endl;
+      std::cout << prettyJson(runCommand(o, words)) << std::endl;
     } catch (const std::exception &e) {
       std::cout << "error: " << e.what() << std::endl;
     }
@@ -358,7 +401,7 @@ int main(int argc, char **argv) {
   try {
     if (words.size() == 1 && words[0] == "stream") return stream(o);
     if (words.size() == 1 && words[0] == "view") return view(o);
-    std::cout << runCommand(o, words) << std::endl;
+    std::cout << prettyJson(runCommand(o, words)) << std::endl;
     return 0;
   } catch (const std::exception &e) {
     std::cerr << "error: " << e.what() << std::endl;

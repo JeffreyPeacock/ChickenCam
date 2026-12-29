@@ -72,6 +72,7 @@ make -C client test                            # client, simulated camera
 - Never report a hardware result that you did not observe. If the board was not attached, say that the check did not run.
 - `pio` is on `PATH`, outside a virtual environment. The scripts get esptool from PlatformIO, so this project has no `.python-version`.
 - The platform is pinned to `espressif32@7.0.1` (Arduino core 2.0.17). That core includes `esp32-camera` and `esp_http_server`, so the web application needs no external library for them.
+- A utility that prints JSON to the terminal must format it: one value on each line, with an indent of two spaces. This applies to each program and script in this repository. JSON between programs, such as the answer of the control port, stays compact.
 - In scripts, do not use `... | grep -q` with `set -o pipefail`. `grep -q` exits at the first match and the pipeline can return 141. Read the output into a variable first.
 
 ## Repository

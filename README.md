@@ -423,6 +423,16 @@ Measurements from `threads`:
 | Client that stays connected but reads nothing | released after 6.4 s |
 | 20 connections one after another | no memory lost |
 
+`camclient` measured the stream over WiFi on 2026-12-29. The signal was -53 dBm, and the computer was on a different network behind a router and its own WiFi:
+
+| Image size | Frames per second | Data rate | Camera without WiFi |
+|---|---|---|---|
+| 640x480 | 16.7 | 1.9 Mbit/s | 27.8 |
+| 1024x768 | 11.4 | 2.5 Mbit/s | 27.8 |
+| 2048x1536 | 2.9 | 2.7 Mbit/s | 11.1 |
+
+No frame was damaged. The network path limits the frame rate, not the camera. The cause of the limit is not known yet, see [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3).
+
 `sdcard` needs a FAT32 card in the slot and 64 MB of free space. It does not format the card. It writes one file, `cctest.bin`, and deletes it.
 
 At 1024x768 and 27.8 frames per second, one camera makes about 0.59 MB/s. That is about 2.1 GB for each hour and 51 GB for each day. A 32 GB card holds about 15 hours, and a 128 GB card holds about 60 hours. These numbers are calculated from the measured frame size.
