@@ -1,5 +1,7 @@
 # ChickenCam
 
+[DISCLAIMER:  The project is still in early Design & Development.  Until this notice is removed everything here reflects early thinking and limited, or no implementation.]
+
 ChickenCam is a web camera application for an ESP32-S3-CAM board. The board serves camera images over WiFi to a web browser.
 
 The web application does not exist yet. The repository contains the build configuration, a script for the board, and a diagnostic firmware. The diagnostic tests the PSRAM (extra RAM in the chip package) and the camera.

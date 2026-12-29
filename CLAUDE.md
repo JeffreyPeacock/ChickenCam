@@ -37,7 +37,7 @@ Read from the board on 2026-12-28. `README.md` has the full table and the method
 
 ## Design stage
 
-The project is in the design stage (2026-12-28). Read `docs/Architecture+Design.md` before you propose or write application code. It has the requirements of the owner, the recommendations that the owner did not accept yet, and the open decisions. Application code is C or C++. When the owner decides something, record it in the decision log there. Only the owner can change a status to accepted or rejected.
+The project is in the design stage (2026-12-28). Read `docs/Architecture+Design.md` before you propose or write application code. It has the requirements of the owner, the recommendations that the owner did not accept yet, and the open decisions. Application code is C or C++. The README starts with a disclaimer that says this. Only the owner removes it. When the owner decides something, record it in the decision log there. Only the owner can change a status to accepted or rejected.
 
 `README.md` has the low-light facts, a reported dark-scene JPEG fault and the USB port facts. The vendor datasheets are in `docs/datasheet/`. They are published deliberately, and `docs/datasheet/README-DISCLAIMER.md` gives the reason. If you add one, add its source link to `docs/datasheet/README-DISCLAIMER.md` and its checksum to `docs/SHA256SUMS`.
 
