@@ -44,19 +44,19 @@ These values come from the installed SDK (Arduino core 2.0.17):
 
 ## Decision log
 
-| Number | Decision | Status |
-|---|---|---|
-| AD-01 | C and C++ for all application code | accepted |
-| AD-02 | A permanent lamp in the coop | accepted |
-| AD-03 | FreeRTOS tasks for capture, analysis, stream and control | proposed |
-| AD-04 | Discard old frames when a viewer is slow | proposed |
-| AD-05 | A second HTTP server instance for the stream | proposed |
-| AD-06 | Sensor exposure and gain as the light measurement | proposed |
-| AD-07 | Motion detection by frame comparison in the coop | proposed |
-| AD-08 | A PIR sensor and a lamp at the run | proposed |
-| AD-09 | 1024x768 for live video, 2048x1536 for still images | proposed |
-| AD-10 | Constant power at both devices, no battery | accepted |
-| AD-11 | One application for both cameras, with a role setting | accepted |
+| Number | Decision | Status | Ticket |
+|---|---|---|---|
+| AD-01 | C and C++ for all application code | accepted | none |
+| AD-02 | A permanent lamp in the coop | accepted | none |
+| AD-03 | FreeRTOS tasks for capture, analysis, stream and control | proposed | [#4](https://github.com/JeffreyPeacock/ChickenCam/issues/4) |
+| AD-04 | Discard old frames when a viewer is slow | proposed | [#5](https://github.com/JeffreyPeacock/ChickenCam/issues/5) |
+| AD-05 | A second HTTP server instance for the stream | proposed | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
+| AD-06 | Sensor exposure and gain as the light measurement | proposed | [#8](https://github.com/JeffreyPeacock/ChickenCam/issues/8) |
+| AD-07 | Motion detection by frame comparison in the coop | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
+| AD-08 | A PIR sensor and a lamp at the run | proposed | [#10](https://github.com/JeffreyPeacock/ChickenCam/issues/10) |
+| AD-09 | 1024x768 for live video, 2048x1536 for still images | proposed | [#12](https://github.com/JeffreyPeacock/ChickenCam/issues/12) |
+| AD-10 | Constant power at both devices, no battery | accepted | none |
+| AD-11 | One application for both cameras, with a role setting | accepted | [#7](https://github.com/JeffreyPeacock/ChickenCam/issues/7) |
 
 ### AD-01: C and C++ for all application code
 
@@ -85,7 +85,7 @@ Decision: Divide the application into the four tasks below. Use FreeRTOS tasks, 
 Reason: One task can work while a different task waits. FreeRTOS tasks set the core, the priority and the stack size directly.
 
 | Task | Core | Work |
-|---|---|---|
+|---|---|---|---|
 | Capture | 1 | gets each frame and gives it to the other tasks |
 | Analysis | 1, lower priority than capture | motion and light level |
 | Stream | no fixed core | sends frames to the viewers |
@@ -180,7 +180,7 @@ Decision: Write one application and one firmware image. Each device stores its r
 Reason: The two devices have the same hardware. Capture, streaming, WiFi, the web page and low-light scaling are the same. Two applications would have two copies of this code to correct and test.
 
 | Function | Coop | Run |
-|---|---|---|
+|---|---|---|---|
 | Trigger | motion in the image, AD-07 | PIR sensor, AD-08 |
 | Lamp | always on, not controlled by the device | switched on by the PIR sensor |
 | Low-light scaling | small changes | large changes from day to night |
@@ -191,9 +191,9 @@ Reason: The two devices have the same hardware. Capture, streaming, WiFi, the we
 
 ## Open decisions
 
-| Number | Question | Effect |
-|---|---|---|
-| OD-1 | Does the stream go only to a browser that has the page open, or also to a computer that records it? | the whole stream design, AD-04, AD-05 and AD-07 |
-| OD-2 | What must happen when a predator is detected: a message, a recording, a lamp or a sound? | AD-08 |
-| OD-3 | Closed on 2026-12-28 by AD-10. The question was: is there mains power at the coop and at the run? | none |
-| OD-4 | Is the WiFi signal sufficient at both locations? Measure it there. | image size and frame rate |
+| Number | Question | Effect | Ticket |
+|---|---|---|---|
+| OD-1 | Does the stream go only to a browser that has the page open, or also to a computer that records it? | the whole stream design, AD-04, AD-05 and AD-07 | [#1](https://github.com/JeffreyPeacock/ChickenCam/issues/1) |
+| OD-2 | What must happen when a predator is detected: a message, a recording, a lamp or a sound? | AD-08 | [#11](https://github.com/JeffreyPeacock/ChickenCam/issues/11) |
+| OD-3 | Closed on 2026-12-28 by AD-10. The question was: is there mains power at the coop and at the run? | none | none |
+| OD-4 | Is the WiFi signal sufficient at both locations? Measure it there. | image size and frame rate | [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3) |

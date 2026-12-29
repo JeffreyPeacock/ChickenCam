@@ -4,7 +4,7 @@
 
 ChickenCam is a web camera application for one ESP32-S3-CAM board. The board serves camera images over WiFi to a browser. The web application is not written yet. `src/main.cpp` is a diagnostic.
 
-The layout and the script come from `../../LoRa/Heltec/ESP32-LoRa-V3`. This board has no LoRa radio, no OLED and no known battery circuit. Do not copy the radio, Meshtastic, `Vext`, `ADC_CTRL` or CP2102N facts from that project.
+This repository is self-contained. Do not add a path, a link or a dependency to a different project of the owner. This board has no LoRa radio, no display and no known battery circuit.
 
 ## Hardware facts
 
@@ -19,7 +19,7 @@ Read from the board on 2026-12-28. `README.md` has the full table and the method
 
 ## Rules that prevent errors
 
-- Identify the board by its MAC, never by USB id or `ttyUSBn`. The SparkFun gateway in `../../LoRa/Sparkfun/ESP32-LoRa-1Ch-Gateway` has the same USB id, `1a86:7523`, and neither bridge has a serial number. `cam-dev.sh upload` compares the MAC before it writes. Do not use `pio run -t upload` directly, because it does not.
+- Identify the board by its MAC, never by USB id or `ttyUSBn`. Many boards have the same USB id, `1a86:7523`, and the CH340 on this board has no serial number. `cam-dev.sh upload` compares the MAC before it writes. Do not use `pio run -t upload` directly, because it does not.
 - A by-path name identifies the USB socket, not the board. If the board moves, run `./scripts/cam-dev.sh ports` again.
 - Keep `board_build.arduino.memory_type = qio_opi`. The 8 MB PSRAM of this chip is octal. The stock `esp32-s3-devkitc-1` definition has no PSRAM and 8 MB of flash, so `platformio.ini` overrides both.
 - Do not use GPIO26 to GPIO37. The flash and the octal PSRAM use them.
@@ -39,7 +39,7 @@ Read from the board on 2026-12-28. `README.md` has the full table and the method
 
 The project is in the design stage (2026-12-28). Read `docs/Architecture+Design.md` before you propose or write application code. It has the requirements of the owner, the recommendations that the owner did not accept yet, and the open decisions. Application code is C or C++. When the owner decides something, record it in the decision log there. Only the owner can change a status to accepted or rejected.
 
-`README.md` has the low-light facts, a reported dark-scene JPEG fault and the USB port facts. The vendor datasheets are in `docs/datasheet/`. They are published deliberately, as in `../../LoRa/Sparkfun/ESP32-LoRa-1Ch-Gateway`. If you add one, add its source link to `docs/datasheet/README-DISCLAIMER.md` and its checksum to `docs/SHA256SUMS`.
+`README.md` has the low-light facts, a reported dark-scene JPEG fault and the USB port facts. The vendor datasheets are in `docs/datasheet/`. They are published deliberately, and `docs/datasheet/README-DISCLAIMER.md` gives the reason. If you add one, add its source link to `docs/datasheet/README-DISCLAIMER.md` and its checksum to `docs/SHA256SUMS`.
 
 ## Not confirmed
 

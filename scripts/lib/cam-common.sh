@@ -1,14 +1,14 @@
 # shellcheck shell=bash
 #
 # Shared definitions for cam-dev.sh. Sourced, never executed. The caller sets
-# `set -euo pipefail`. Adapted from heltec-common.sh in ESP32-LoRa-V3.
+# `set -euo pipefail`.
 
 _CAM_LIB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname -- "$(dirname -- "${_CAM_LIB_DIR}")")"
 # shellcheck disable=SC2034  # used by the sourcing script
 readonly PROJECT_DIR
 
-# QinHeng CH340. It has no serial number, and the SparkFun LoRa gateway has the
+# QinHeng CH340. It has no serial number, and many other boards have the
 # same id, so this id finds candidates only. The MAC identifies the board.
 readonly USB_VID='1a86'
 readonly USB_PID='7523'

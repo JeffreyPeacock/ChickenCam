@@ -1,6 +1,6 @@
 # Board configuration
 
-This file has each GitHub identifier that the ticket commands need. If an identifier changes, change it here. The structure follows the board of `JeffreyPeacock/SystemUtils`.
+This file has each GitHub identifier that the ticket commands need. If an identifier changes, change it here.
 
 | Item | Value |
 |---|---|

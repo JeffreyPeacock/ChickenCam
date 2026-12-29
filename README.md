@@ -41,10 +41,9 @@ An eFuse is permanent memory in the chip that can be written one time. The PSRAM
 
 1. The kernel log showed one new USB device at 20:18, a CH340 serial bridge. Linux gave it the name `/dev/ttyUSB0`.
 2. esptool connected through the bridge and reported an ESP32-S3. The automatic reset into the bootloader worked each time.
-3. The MAC did not match a board that was recorded in the three other ESP32 projects. The board was new.
-4. The flash and PSRAM sizes excluded a Heltec V3, which has 8 MB of flash, no PSRAM and a CP2102N bridge.
-5. The boot log and the partition table identified the factory firmware.
-6. The owner identified the board as an ESP32-S3-CAM. esptool cannot detect a camera, and the factory demo does not use one.
+3. The flash and PSRAM sizes, 16 MB and 8 MB, matched an N16R8 module.
+4. The boot log and the partition table identified the factory firmware.
+5. The owner identified the board as an ESP32-S3-CAM. esptool cannot detect a camera, and the factory demo does not use one.
 
 ## Factory firmware
 
@@ -106,7 +105,7 @@ The settings were JPEG quality 12, a 20 MHz camera clock and two frame buffers i
 
 One 2048x1536 image was sent to the computer. Its CRC matched and it decoded correctly. A more detailed scene gives larger frames.
 
-At 800x600, eight of eight repeat trials were slow, and some frames were up to seven times the normal size. The cause is not known.
+At 800x600, eight of eight repeat trials were slow, and some frames were up to seven times the normal size. The cause is not known, see [#18](https://github.com/JeffreyPeacock/ChickenCam/issues/18).
 
 ## Low light
 
@@ -172,16 +171,16 @@ Of the pins that are probably free, only GPIO1 and GPIO2 are on ADC1. GPIO14 is 
 
 ## Not known yet
 
-| Question | Test |
-|---|---|
-| Does the SD card slot work? | Put a FAT32 card in the slot and mount it on GPIO38, GPIO39 and GPIO40. |
-| At what light level do images fail, and at which sizes? | Decrease the light in steps. Record the exposure, the gain, the frame rate and the incomplete images at each size. |
-| Can the camera see infrared light? | Point a TV remote at the camera and press a button. A bright spot in the image means yes. |
-| Does the second USB-C port work? | Connect it to the computer. The chip must appear as an Espressif device, `303a`. |
-| Can the native USB-C port supply the board? | Disconnect the serial port. Connect the native port to a 5 V USB supply. The power LED must come on. |
-| Which free pins are on the headers? | Read the labels on the board. |
-| What is the WiFi range and data rate? | Serve images over WiFi at the final location. |
-| Are the other two boards the same? | Run the diagnostic on each one. |
+| Question | Test | Ticket |
+|---|---|---|
+| Does the SD card slot work? | Put a FAT32 card in the slot and mount it on GPIO38, GPIO39 and GPIO40. | [#17](https://github.com/JeffreyPeacock/ChickenCam/issues/17) |
+| At what light level do images fail, and at which sizes? | Decrease the light in steps. Record the exposure, the gain, the frame rate and the incomplete images at each size. | [#2](https://github.com/JeffreyPeacock/ChickenCam/issues/2) |
+| Can the camera see infrared light? | Point a TV remote at the camera and press a button. A bright spot in the image means yes. | [#13](https://github.com/JeffreyPeacock/ChickenCam/issues/13) |
+| Does the second USB-C port work? | Connect it to the computer. The chip must appear as an Espressif device, `303a`. | [#16](https://github.com/JeffreyPeacock/ChickenCam/issues/16) |
+| Can the native USB-C port supply the board? | Disconnect the serial port. Connect the native port to a 5 V USB supply. The power LED must come on. | [#16](https://github.com/JeffreyPeacock/ChickenCam/issues/16) |
+| Which free pins are on the headers? | Read the labels on the board. | [#14](https://github.com/JeffreyPeacock/ChickenCam/issues/14) |
+| What is the WiFi range and data rate? | Serve images over WiFi at the final location. | [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3) |
+| Are the other two boards the same? | Run the diagnostic on each one. | [#15](https://github.com/JeffreyPeacock/ChickenCam/issues/15) |
 
 ## Layout
 
@@ -201,3 +200,7 @@ Of the pins that are probably free, only GPIO1 and GPIO2 are on ADC1. GPIO14 is 
 | `etc/board.local.txt` | the MAC of each board, ignored by git |
 | `etc/firmware/` | factory firmware copy, ignored by git |
 | `etc/secrets/` | the location for WiFi passwords, ignored by git. Create it when you need it. |
+
+## License
+
+MIT, see [LICENSE](LICENSE). The license does not apply to the vendor datasheets in `docs/datasheet/`, see the [disclaimer](docs/datasheet/README-DISCLAIMER.md).
