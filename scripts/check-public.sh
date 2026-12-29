@@ -9,7 +9,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 readonly PATTERN='([0-9a-f]{2}:){5}[0-9a-f]{2}|[a-z0-9._+-]+@[a-z0-9-]+\.[a-z]{2,}|/(home|Users)/[a-z]|(^|[^0-9.])(192\.168|10\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}|(gh[pousr]|github_pat)_[a-z0-9_]{20}|PRIVATE KEY[-]{5}'
-readonly ALLOWED='git@github|@users\.noreply\.github\.com'
+readonly ALLOWED='git@github|@users\.noreply\.github\.com|noreply@github\.com'
 
 # Prove that the pattern can match before its silence is used as a result.
 sample="aa:bb:cc:dd:ee:$(printf 'ff')"

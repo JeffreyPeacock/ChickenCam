@@ -1,0 +1,44 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Scripts and private data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # check-public.sh reads all commits.
+          fetch-depth: 0
+
+      - name: shellcheck
+        run: shellcheck -x scripts/*.sh scripts/lib/*.sh
+
+      - name: private data
+        run: ./scripts/check-public.sh
+
+      - name: datasheet checksums
+        run: sha256sum -c docs/SHA256SUMS
+
+  firmware:
+    name: Firmware build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.1.19
+
+      - name: Build
+        run: ./scripts/cam-dev.sh build

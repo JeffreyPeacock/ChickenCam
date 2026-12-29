@@ -37,7 +37,7 @@ Read from the board on 2026-12-28. `README.md` has the full table and the method
 
 ## Design stage
 
-The project is in the design stage (2026-12-28). Read `docs/architecture-and-design.md` before you propose or write application code. It has the requirements of the owner, the recommendations that the owner did not accept yet, and the open decisions. Application code is C or C++. When the owner decides something, record it in the decision log there. Only the owner can change a status to accepted or rejected.
+The project is in the design stage (2026-12-28). Read `docs/Architecture+Design.md` before you propose or write application code. It has the requirements of the owner, the recommendations that the owner did not accept yet, and the open decisions. Application code is C or C++. When the owner decides something, record it in the decision log there. Only the owner can change a status to accepted or rejected.
 
 `README.md` has the low-light facts, a reported dark-scene JPEG fault and the USB port facts. The vendor datasheets are in `docs/datasheet/`. They are published deliberately, as in `../../LoRa/Sparkfun/ESP32-LoRa-1Ch-Gateway`. If you add one, add its source link to `docs/datasheet/README-DISCLAIMER.md` and its checksum to `docs/SHA256SUMS`.
 
@@ -57,7 +57,7 @@ The diagnostic replaced the factory demo `led_strip` on 2026-12-28. A copy is in
 
 ## Build and gates
 
-There is no CI (automatic remote tests). These local gates are the only gates:
+CI (automatic remote tests, `.github/workflows/tests.yml`) runs the first three gates on each push. Run all of them locally first, because a push to this repository is public immediately:
 
 ```bash
 shellcheck -x scripts/*.sh scripts/lib/*.sh    # must print nothing
@@ -74,8 +74,9 @@ shellcheck -x scripts/*.sh scripts/lib/*.sh    # must print nothing
 ## Repository
 
 - PUBLIC repository and PUBLIC board: `JeffreyPeacock/ChickenCam`. Commits, pushes, tickets, comments and board items must not contain personal data, secrets or network identification. That includes MAC and IP addresses, WiFi names, host names, email addresses, home paths, locations and camera images of the property. Read the full text before you send it.
+- Board and field identifiers, labels and views: `docs/board-config.md`.
 - `check-public.sh` finds only fixed patterns. It cannot find a WiFi name, a location or an image, and it does not read tickets.
 - The commit author must use the GitHub no-reply address. `git config user.email` is set for this repository.
-- GitHub account: `JeffreyPeacock`, for every GitHub operation. The default `gh` account on this computer is a different one. Run each command as `GH_TOKEN=$(gh auth token --user JeffreyPeacock) gh ...`, and do not run `gh auth switch`, because all sessions share that setting. For a remote, use the SSH host alias `github-jeffreypeacock`. Before a push, make sure that the remote and the commit author belong to this account.
+- GitHub account: `JeffreyPeacock`, for every GitHub operation. The default `gh` account can be a different one. Run each command as `GH_TOKEN=$(gh auth token --user JeffreyPeacock) gh ...`, and do not run `gh auth switch`, because all sessions share that setting. For a remote, use the SSH host alias `github-jeffreypeacock`. Before a push, make sure that the remote and the commit author belong to this account.
 - Put WiFi names and passwords in `etc/secrets/`, never in a tracked file. A compiled image contains each password that the build includes, so do not publish such an image.
 - No AI attribution in commits.

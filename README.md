@@ -142,7 +142,7 @@ Do not connect the two ports to different power sources. It is not known if the 
 
 ## Planned use
 
-One device goes in the enclosed coop and one goes in the outdoor run. The project is in the design stage. The requirements, the recommendations and the open decisions are in [docs/architecture-and-design.md](docs/architecture-and-design.md).
+One device goes in the enclosed coop and one goes in the outdoor run. The project is in the design stage. The requirements, the recommendations and the open decisions are in [docs/Architecture+Design.md](docs/Architecture+Design.md).
 
 ## The product
 
@@ -191,7 +191,9 @@ Of the pins that are probably free, only GPIO1 and GPIO2 are on ADC1. GPIO14 is 
 | `include/board_pins.h` | camera pin map |
 | `src/main.cpp` | diagnostic firmware |
 | `scripts/cam-dev.sh` | build, upload, monitor and board check |
-| `docs/architecture-and-design.md` | requirements, recommendations and open decisions |
+| `docs/Architecture+Design.md` | requirements, recommendations and open decisions |
+| `docs/board-config.md` | identifiers, fields and labels of the ticket board |
+| `.github/workflows/tests.yml` | CI: script checks and firmware build |
 | `docs/datasheet/` | copies of the vendor datasheets, with source links and a [disclaimer](docs/datasheet/README-DISCLAIMER.md) |
 | `docs/SHA256SUMS` | checksums of the datasheets |
 | `scripts/check-public.sh` | finds private data in the files and commits |
