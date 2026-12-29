@@ -87,14 +87,32 @@ cmd_test() {
     die "CANNOT CHECK: no full run of ${name} in ${TEST_TIMEOUT_S} s"
 }
 
+# Prints the value of KEY=value in the WiFi file. Quotes around it are removed.
+# The file is not sourced, because a password can contain shell characters.
+wifi_value() {
+    local line value
+    while IFS= read -r line || [[ -n ${line} ]]; do
+        [[ ${line} == "$1="* ]] || continue
+        value="${line#*=}"
+        value="${value%$'\r'}"
+        if [[ ${value} =~ ^\"(.*)\"$ || ${value} =~ ^\'(.*)\'$ ]]; then
+            value="${BASH_REMATCH[1]}"
+        fi
+        printf '%s' "${value}"
+        return 0
+    done <"${WIFI_FILE}"
+    die "no line $1= in ${WIFI_FILE}"
+}
+
 # Sends the WiFi name and password to the board over the serial port.
 cmd_wifi() {
-    local port line deadline name password=''
+    local port line deadline name password
     [[ -r ${WIFI_FILE} ]] ||
-        die "CANNOT CHECK: write the WiFi name on line 1 and the password on line 2 of ${WIFI_FILE}"
-    { IFS= read -r name && { IFS= read -r password || [[ -n ${password} ]]; }; } <"${WIFI_FILE}" ||
-        die "${WIFI_FILE} must have two lines: the WiFi name and the password"
-    [[ -n ${name} ]] || die "line 1 of ${WIFI_FILE} is empty"
+        die "CANNOT CHECK: write WIFI_SSID=name and WIFI_PASSWD=password to ${WIFI_FILE}"
+    name="$(wifi_value WIFI_SSID)" || exit 1
+    password="$(wifi_value WIFI_PASSWD)" || exit 1
+    [[ -n ${name} ]] || die "WIFI_SSID in ${WIFI_FILE} is empty"
+    [[ -n ${password} ]] || info 'WIFI_PASSWD is empty, so the network must be open'
     port="$(resolve_port "${1:-}")"
     section "WiFi settings to ${port}"
     require_board "${port}"

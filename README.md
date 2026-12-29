@@ -14,7 +14,7 @@ You need PlatformIO (`pio`) on your `PATH`. PlatformIO supplies esptool, so you 
 2. Write the MAC of your board to `etc/board.local.txt`, in lower case, one MAC per line. `./scripts/cam-dev.sh chip-id` prints it. Git ignores this file.
 3. Run `./scripts/cam-dev.sh check`. It tests access to the port and compares the MAC of the board.
 4. Run `./scripts/cam-dev.sh upload`. It builds the firmware and writes it to the board.
-5. Write the name of your WiFi network on line 1 and its password on line 2 of `etc/secrets/wifi.txt`. Git ignores this file. The network must be a 2.4 GHz network.
+5. Write two lines to `etc/secrets/wifi.txt`: `WIFI_SSID=` with the name of your WiFi network, and `WIFI_PASSWD=` with its password. Git ignores this file. The network must be a 2.4 GHz network.
 6. Run `./scripts/cam-dev.sh wifi`. It sends the two values to the board over USB and shows the address of the board.
 7. Build the client with `make -C client`, then run `client/camclient ADDRESS view`.
 

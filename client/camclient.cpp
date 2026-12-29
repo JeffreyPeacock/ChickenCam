@@ -57,7 +57,8 @@ class Connection {
       if (connect(s, a->ai_addr, a->ai_addrlen) == 0) {
         socket_ = s;
       } else {
-        error = errno;
+        // connect() reports its time limit as EINPROGRESS.
+        error = errno == EINPROGRESS ? ETIMEDOUT : errno;
         close(s);
       }
     }
