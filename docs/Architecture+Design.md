@@ -94,7 +94,7 @@ These values come from the installed SDK (Arduino core 2.0.17):
 | AD-09 | 1024x768 for live video, 2048x1536 for still images | proposed | [#12](https://github.com/JeffreyPeacock/ChickenCam/issues/12) |
 | AD-10 | Constant power at both devices, no battery | accepted | none |
 | AD-11 | One application for both cameras, with a role setting | accepted | [#7](https://github.com/JeffreyPeacock/ChickenCam/issues/7) |
-| AD-12 | MJPEG over HTTP as the stream method | proposed | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
+| AD-12 | MJPEG over HTTP as the stream method | accepted | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
 | AD-13 | The cameras are on an isolated network | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | AD-14 | One stream for each camera, and a gateway for all viewers | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | AD-15 | Internet access through a VPS and a tunnel | accepted | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
@@ -221,7 +221,7 @@ Decision: Write one application and one firmware image. Each device stores its r
 Reason: The two devices have the same hardware. Capture, streaming, WiFi, the web page and low-light scaling are the same. Two applications would have two copies of this code to correct and test.
 
 | Function | Coop | Run |
-|---|---|---|---|
+|---|---|---|
 | Trigger | motion in the image, AD-07 | PIR sensor, AD-08 |
 | Lamp | always on, not controlled by the device | switched on by the PIR sensor |
 | Low-light scaling | small changes | large changes from day to night |
@@ -232,7 +232,7 @@ Reason: The two devices have the same hardware. Capture, streaming, WiFi, the we
 
 ### AD-12: MJPEG over HTTP
 
-Status: proposed, 2026-12-28
+Status: accepted, 2026-12-29
 
 Decision: Each camera opens a TCP port and waits for a client. The stream is one HTTP response that does not end, with one JPEG image after another.
 
