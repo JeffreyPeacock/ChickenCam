@@ -15,6 +15,8 @@ cd -- "${PROJECT_DIR}"
 
 readonly MAIN_ENV='esp32-s3-cam'
 readonly TEST_TIMEOUT_S=90
+readonly WIFI_FILE='etc/secrets/wifi.txt'
+readonly WIFI_TIMEOUT_S=60
 
 cmd_check() {
     local port mac holders rc=0
@@ -85,6 +87,34 @@ cmd_test() {
     die "CANNOT CHECK: no full run of ${name} in ${TEST_TIMEOUT_S} s"
 }
 
+# Sends the WiFi name and password to the board over the serial port.
+cmd_wifi() {
+    local port line deadline name password=''
+    [[ -r ${WIFI_FILE} ]] ||
+        die "CANNOT CHECK: write the WiFi name on line 1 and the password on line 2 of ${WIFI_FILE}"
+    { IFS= read -r name && { IFS= read -r password || [[ -n ${password} ]]; }; } <"${WIFI_FILE}" ||
+        die "${WIFI_FILE} must have two lines: the WiFi name and the password"
+    [[ -n ${name} ]] || die "line 1 of ${WIFI_FILE} is empty"
+    port="$(resolve_port "${1:-}")"
+    section "WiFi settings to ${port}"
+    require_board "${port}"
+    stty -F "${port}" "${SERIAL_BAUD}" raw -echo
+    exec 3<>"${port}"
+    sleep 5 # the board starts again after the MAC check
+    printf 'wifi\t%s\t%s\n' "${name}" "${password}" >&3
+    deadline=$((SECONDS + WIFI_TIMEOUT_S))
+    while ((SECONDS < deadline)); do
+        IFS= read -r -t 5 line <&3 || continue
+        line="${line%$'\r'}"
+        [[ ${line} != wifi:* ]] || info "${line}"
+        case "${line}" in
+            'wifi: connected'*) return 0 ;;
+            'wifi: FAIL'*) die 'the board refused the WiFi settings' ;;
+        esac
+    done
+    die "the board did not connect in ${WIFI_TIMEOUT_S} s"
+}
+
 cmd_upload() {
     local port
     port="$(resolve_port "${1:-}")"
@@ -111,6 +141,8 @@ Usage: $(basename -- "$0") [subcommand] [port]
   upload [port]   compare the MAC, then build and write the firmware
   monitor [port]  serial monitor at ${SERIAL_BAUD} baud
   flash [port]    upload, then monitor
+  wifi [port]     send the WiFi name and password in etc/secrets/wifi.txt to
+                  the board, then show its address
   test <name> [port]
                   compare the MAC, write tests/<name>.cpp to the board and
                   show one run (replaces the firmware on the board)
@@ -128,6 +160,7 @@ case "${1:-check}" in
     upload)  cmd_upload "${2:-}" ;;
     monitor) cmd_monitor "${2:-}" ;;
     flash)   cmd_upload "${2:-}"; cmd_monitor "${2:-}" ;;
+    wifi)    cmd_wifi "${2:-}" ;;
     test)    cmd_test "${2:-}" "${3:-}" ;;
     chip-id) port="$(resolve_port "${2:-}")"
              run_esptool --chip esp32s3 --port "${port}" flash_id ;;

@@ -2,9 +2,9 @@
 
 [DISCLAIMER:  The project is still in early Design & Development.  Until this notice is removed everything here reflects early thinking and limited, or no implementation.]
 
-ChickenCam is a web camera application for an ESP32-S3-CAM board. The board serves camera images over WiFi to a web browser.
+ChickenCam is a web camera application for an ESP32-S3-CAM board. The board sends camera images over WiFi.
 
-The web application does not exist yet. The repository contains the build configuration, a script for the board, and a diagnostic firmware. The diagnostic tests the PSRAM (extra RAM in the chip package) and the camera.
+The basic firmware has two ports: one sends the images, and one receives control commands. A client program for a computer connects to both. See [The two network ports](#the-two-network-ports) and [The client](#the-client). There is no motion detection, web page or gateway yet.
 
 ## Quick start
 
@@ -13,7 +13,12 @@ You need PlatformIO (`pio`) on your `PATH`. PlatformIO supplies esptool, so you 
 1. Connect the board to the computer with its CH340 USB port.
 2. Write the MAC of your board to `etc/board.local.txt`, in lower case, one MAC per line. `./scripts/cam-dev.sh chip-id` prints it. Git ignores this file.
 3. Run `./scripts/cam-dev.sh check`. It tests access to the port and compares the MAC of the board.
-4. Run `./scripts/cam-dev.sh flash`. It builds the firmware, writes it to the board and opens the serial monitor.
+4. Run `./scripts/cam-dev.sh upload`. It builds the firmware and writes it to the board.
+5. Write the name of your WiFi network on line 1 and its password on line 2 of `etc/secrets/wifi.txt`. Git ignores this file. The network must be a 2.4 GHz network.
+6. Run `./scripts/cam-dev.sh wifi`. It sends the two values to the board over USB and shows the address of the board.
+7. Build the client with `make -C client`, then run `client/camclient ADDRESS view`.
+
+The board keeps the WiFi values in its flash memory, which is not encrypted. A person who has the board can read them. The firmware image does not contain them.
 
 Step 4 replaces the firmware on the board. On a new board, that is the factory demo. To put the demo back, see [Factory firmware](#factory-firmware).
 
@@ -72,7 +77,7 @@ pio pkg exec -p tool-esptoolpy -- esptool.py --chip esp32s3 --port <port> \
 
 ## Test results
 
-These tests ran on one board on 2026-12-28. The first three rows come from the diagnostic in `src/main.cpp`. The other rows come from a temporary probe firmware that is not in the repository.
+These tests ran on one board on 2026-12-28. The first three rows come from the diagnostic, which is now `tests/diagnostic.cpp`. The other rows come from a temporary probe firmware that is not in the repository.
 
 | Test | Result |
 |---|---|
@@ -182,7 +187,51 @@ Of the pins that are probably free, only GPIO1 and GPIO2 are on ADC1. GPIO14 is 
 | Can the native USB-C port supply the board? | Disconnect the serial port. Connect the native port to a 5 V USB supply. The power LED must come on. | [#16](https://github.com/JeffreyPeacock/ChickenCam/issues/16) |
 | Which free pins are on the headers? | Read the labels on the board. | [#14](https://github.com/JeffreyPeacock/ChickenCam/issues/14) |
 | What is the WiFi range and data rate? | Serve images over WiFi at the final location. | [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3) |
-| Are the other two boards the same? | Run the diagnostic on each one. | [#15](https://github.com/JeffreyPeacock/ChickenCam/issues/15) |
+| Are the other two boards the same? | Run `cam-dev.sh test diagnostic` on each one. | [#15](https://github.com/JeffreyPeacock/ChickenCam/issues/15) |
+
+## The two network ports
+
+Both ports use HTTP, so a browser or `curl` can also connect to them. In the examples, replace `ADDRESS` with the address of the board.
+
+| Port | Request | Result |
+|---|---|---|
+| 81, images | `GET /stream` | MJPEG: one HTTP answer that does not end, with one JPEG image after another |
+| 80, control | `GET /status` | the state of the device, the camera settings and the stream, in JSON |
+| 80, control | `POST /set?size=640x480&quality=20` | changes one or more settings and returns all of them |
+| 80, control | `POST /restart` | restarts the device |
+
+```bash
+curl http://ADDRESS/status
+curl -X POST 'http://ADDRESS/set?size=640x480&quality=20'
+```
+
+| Setting | Values | Meaning |
+|---|---|---|
+| `size` | 320x240, 640x480, 1024x768, 1280x720, 1600x1200, 2048x1536 | image size, 1024x768 at the start |
+| `quality` | 8 to 63 | JPEG quality, 12 at the start. A lower number is a better image and a larger frame. |
+| `brightness` | -2 to 2 | brightness |
+| `mirror`, `flip` | 0 or 1 | exchanges left and right, or top and bottom |
+| `night` | 0 or 1 | permits a longer exposure in the dark, at a lower frame rate |
+
+- The image port serves one client. A second client gets the HTTP error 503.
+- If one value in a `/set` request is incorrect, the camera changes nothing and returns the HTTP error 400.
+- The settings return to the start values after a restart.
+- There is no password and no encryption. Each device on the same network can see the images and change the settings. Use an isolated network.
+
+## The client
+
+`client/camclient` is a C++ program for Linux. Build it with `make -C client`. The `view` command needs `ffplay`, which is part of FFmpeg.
+
+| Command | Result |
+|---|---|
+| `camclient ADDRESS view` | shows the images in a window and reads commands from the terminal at the same time |
+| `camclient ADDRESS stream --seconds 10` | measures the frame rate and the data rate, and counts damaged frames |
+| `camclient ADDRESS stream --save DIR` | writes each frame to a file |
+| `camclient ADDRESS status` | shows the state of the camera |
+| `camclient ADDRESS set quality=20 flip=1` | changes settings |
+| `camclient ADDRESS restart` | restarts the camera |
+
+`make -C client test` tests the client with a simulated camera.
 
 ## Multithreading and multiprocessing
 
@@ -345,10 +394,12 @@ Each file in `tests/` is a small firmware that proves one idea. Connect one boar
 ./scripts/cam-dev.sh test threads
 ```
 
-The command compares the MAC, writes the program to the board and shows one run. The program replaces the firmware on the board. To write the diagnostic again, run `./scripts/cam-dev.sh upload`.
+The command compares the MAC, writes the program to the board and shows one run. The program replaces the firmware on the board. To write the ChickenCam firmware again, run `./scripts/cam-dev.sh upload`. The WiFi values stay on the board.
 
 | Program | What it proves | Result |
 |---|---|---|
+| `diagnostic` | The PSRAM and the camera work. | passed on 2026-12-29 on one board |
+| `servers` | Both ports work at the same time, and the image port recovers when a client disappears. | passed on 2026-12-29 on one board |
 | `threads` | Tasks run in parallel on two cores. | passed on 2026-12-29 on one board |
 | `sdcard` | The SD card is fast enough for video, and recording does not decrease the frame rate. | did not run on 2026-12-29, because no card answered |
 
@@ -363,6 +414,15 @@ Measurements from `threads`:
 | Slow receiver, queue that discards the oldest item | longest send 6 µs, 73 of 100 items discarded |
 | Two cores that add to one variable with no lock | 100,412 of 200,000 counts, so shared data needs a lock |
 
+`servers` connects the board to its own ports, so it needs no WiFi and does not measure the WiFi data rate:
+
+| Measurement | Result |
+|---|---|
+| Stream at 1024x768 | 100 of 100 frames complete, 27.5 frames per second |
+| Answer of the control port during the stream | 110 ms |
+| Client that stays connected but reads nothing | released after 6.4 s |
+| 20 connections one after another | no memory lost |
+
 `sdcard` needs a FAT32 card in the slot and 64 MB of free space. It does not format the card. It writes one file, `cctest.bin`, and deletes it.
 
 At 1024x768 and 27.8 frames per second, one camera makes about 0.59 MB/s. That is about 2.1 GB for each hour and 51 GB for each day. A 32 GB card holds about 15 hours, and a 128 GB card holds about 60 hours. These numbers are calculated from the measured frame size.
@@ -373,7 +433,12 @@ At 1024x768 and 27.8 frames per second, one camera makes about 0.59 MB/s. That i
 |---|---|
 | `platformio.ini` | build configuration: 16 MB flash, octal PSRAM, two application partitions |
 | `include/board_pins.h` | camera pin map |
-| `src/main.cpp` | diagnostic firmware |
+| `src/main.cpp` | start of the ChickenCam firmware |
+| `src/cam.cpp` | camera start and settings |
+| `src/stream_server.cpp` | image port |
+| `src/control_server.cpp` | control port |
+| `src/wifi_link.cpp` | WiFi connection |
+| `client/` | client program and its test |
 | `tests/` | test programs that prove one idea each, see [Test programs](#test-programs) |
 | `scripts/cam-dev.sh` | build, upload, monitor and board check |
 | `docs/Architecture+Design.md` | requirements, recommendations and open decisions |

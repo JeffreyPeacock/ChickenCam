@@ -1,6 +1,6 @@
 # ChickenCam architecture and design
 
-This document records the requirements, the architecture and each design decision with its reason. The project is in the design stage, and no application code exists.
+This document records the requirements, the architecture and each design decision with its reason. The project is in the design stage. The basic firmware with the two network ports exists.
 
 ## How to use this document
 
@@ -86,6 +86,8 @@ These values come from the installed SDK (Arduino core 2.0.17). The highest poss
 | Arduino `setup` and `loop` | 1 | 1 |
 
 #### Tasks of the application
+
+The basic firmware does not have the Capture and Analysis tasks yet. Its sender task takes each frame from the driver directly, and the driver discards the oldest frame when the viewer is slow. That is sufficient while only one task uses the frames. Motion detection needs the same frames, so it needs the structure below.
 
 The four tasks are from AD-03, which is proposed. The priorities and stack sizes below are first values for a test, not measured values.
 
@@ -228,6 +230,10 @@ The owner set these two ports as the minimum:
 | Image | from the camera | the MJPEG stream, AD-12 |
 
 A WebSocket is a connection that stays open and on which both sides can send at any time. The installed SDK supports it. With a WebSocket on the control port, the camera can report an event at once and the gateway does not have to ask repeatedly. See OD-10.
+
+The basic firmware has both ports. The control port uses HTTP requests with JSON answers. It has no WebSocket yet, because there are no events to send before motion detection exists (#9).
+
+The handler of the image port gives the socket to a separate sender task and returns. The server task can then refuse a second client, and it sees when the client disconnects. If a client reads nothing, the sender stops after 3 s to 6 s.
 
 ### AD-06: Sensor exposure and gain as the light measurement
 

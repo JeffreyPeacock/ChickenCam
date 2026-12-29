@@ -27,6 +27,15 @@ jobs:
       - name: datasheet checksums
         run: sha256sum -c docs/SHA256SUMS
 
+  client:
+    name: Client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test
+        run: make -C client test
+
   firmware:
     name: Firmware build
     runs-on: ubuntu-latest

@@ -25,3 +25,6 @@ etc/firmware/
 .venv/
 __pycache__/
 *.pyc
+
+# Client build output.
+client/camclient

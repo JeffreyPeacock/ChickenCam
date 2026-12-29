@@ -2,7 +2,7 @@
 
 ## What this project is
 
-ChickenCam is a web camera application for one ESP32-S3-CAM board. The board serves camera images over WiFi to a browser. The web application is not written yet. `src/main.cpp` is a diagnostic.
+ChickenCam is a web camera application for one ESP32-S3-CAM board. The basic firmware in `src/` has an image port (81, MJPEG) and a control port (80, HTTP and JSON). `client/camclient.cpp` is the client. The diagnostic is `tests/diagnostic.cpp`.
 
 This repository is self-contained. Do not add a path, a link or a dependency to a different project of the owner. This board has no LoRa radio, no display and no known battery circuit.
 
@@ -63,6 +63,8 @@ CI (automatic remote tests, `.github/workflows/tests.yml`) runs the first three 
 shellcheck -x scripts/*.sh scripts/lib/*.sh scripts/hooks/*    # must print nothing
 ./scripts/check-public.sh                      # before each commit and push
 ./scripts/cam-dev.sh build                     # firmware and tests/, must end in "succeeded"
+make -C client test                            # client, simulated camera
+./scripts/cam-dev.sh test servers              # when the board is attached, replaces its firmware
 ./scripts/cam-dev.sh check                     # when the board is attached
 ```
 
@@ -80,5 +82,5 @@ shellcheck -x scripts/*.sh scripts/lib/*.sh scripts/hooks/*    # must print noth
 - `check-public.sh` finds only fixed patterns. It cannot find a WiFi name, a location or an image, and it does not read tickets.
 - The commit author must use the GitHub no-reply address. `git config user.email` is set for this repository.
 - GitHub account: `JeffreyPeacock`, for every GitHub operation. The default `gh` account can be a different one. Run each command as `GH_TOKEN=$(gh auth token --user JeffreyPeacock) gh ...`, and do not run `gh auth switch`, because all sessions share that setting. For a remote, use the SSH host alias `github-jeffreypeacock`. Before a push, make sure that the remote and the commit author belong to this account.
-- Put WiFi names and passwords in `etc/secrets/`, never in a tracked file. A compiled image contains each password that the build includes, so do not publish such an image.
+- Put WiFi names and passwords in `etc/secrets/`, never in a tracked file. `cam-dev.sh wifi` sends them to the board, which keeps them in its flash. Do not read `etc/secrets/wifi.txt` into the conversation and do not compile it into the firmware. A copy of the flash of a board contains the password, so do not publish one.
 - No AI attribution in commits.

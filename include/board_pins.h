@@ -1,7 +1,7 @@
 // Pin map for the ESP32-S3-CAM.
 //
 // The camera values are CAMERA_MODEL_ESP32S3_EYE from the Arduino-ESP32
-// CameraWebServer example. The diagnostic in src/main.cpp confirmed them on
+// CameraWebServer example. The diagnostic in tests/diagnostic.cpp confirmed them on
 // this board on 2026-12-28: the OV3660 answered and frames arrived.
 #pragma once
 
