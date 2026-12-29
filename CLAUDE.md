@@ -62,10 +62,11 @@ CI (automatic remote tests, `.github/workflows/tests.yml`) runs the first three 
 ```bash
 shellcheck -x scripts/*.sh scripts/lib/*.sh scripts/hooks/*    # must print nothing
 ./scripts/check-public.sh                      # before each commit and push
-./scripts/cam-dev.sh build                     # must end in [SUCCESS]
+./scripts/cam-dev.sh build                     # firmware and tests/, must end in "succeeded"
 ./scripts/cam-dev.sh check                     # when the board is attached
 ```
 
+- `./scripts/cam-dev.sh test <name>` runs `tests/<name>.cpp` on the board and replaces its firmware. Each test program needs an `[env:test-<name>]` section in `platformio.ini`.
 - Never report a hardware result that you did not observe. If the board was not attached, say that the check did not run.
 - `pio` is on `PATH`, outside a virtual environment. The scripts get esptool from PlatformIO, so this project has no `.python-version`.
 - The platform is pinned to `espressif32@7.0.1` (Arduino core 2.0.17). That core includes `esp32-camera` and `esp_http_server`, so the web application needs no external library for them.

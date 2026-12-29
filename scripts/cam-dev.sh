@@ -13,6 +13,9 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib/cam-common.sh"
 command -v pio >/dev/null || die 'pio is not on PATH'
 cd -- "${PROJECT_DIR}"
 
+readonly MAIN_ENV='esp32-s3-cam'
+readonly TEST_TIMEOUT_S=90
+
 cmd_check() {
     local port mac holders rc=0
     section 'toolchain'
@@ -41,12 +44,53 @@ cmd_check() {
     [[ ${FAILURES} -eq 0 ]] || exit 1
 }
 
+# Builds the firmware and all test programs, so CI compiles each of them.
+cmd_build() {
+    local file
+    local -a envs=(-e "${MAIN_ENV}")
+    for file in tests/*.cpp; do
+        [[ -e ${file} ]] || die 'CANNOT CHECK: no test program in tests/'
+        envs+=(-e "test-$(basename -- "${file}" .cpp)")
+    done
+    pio run "${envs[@]}"
+}
+
+# Writes a test program to the board and shows one full run of it.
+cmd_test() {
+    local name="${1:-}" port line started=0 deadline
+    [[ -n ${name} ]] || die 'name a test program, for example: test threads'
+    [[ -f tests/${name}.cpp ]] || die "no such test program: tests/${name}.cpp"
+    port="$(resolve_port "${2:-}")"
+    section "test ${name} on ${port}"
+    require_board "${port}"
+    pio run -e "test-${name}" -t upload --upload-port "${port}"
+
+    section "output of ${name}"
+    stty -F "${port}" "${SERIAL_BAUD}" raw -echo
+    exec 3<"${port}"
+    deadline=$((SECONDS + TEST_TIMEOUT_S))
+    while ((SECONDS < deadline)); do
+        # A timeout of read is normal here. The deadline ends the loop.
+        IFS= read -r -t 5 line <&3 || continue
+        line="${line%$'\r'}"
+        [[ ${line} != BEGIN* ]] || started=1
+        [[ ${started} -eq 1 ]] || continue
+        printf '%s\n' "${line}"
+        case "${line}" in
+            'RESULT: PASS') return 0 ;;
+            'RESULT: CANNOT CHECK'*) die "CANNOT CHECK: ${name} did not run" ;;
+            'RESULT: FAIL'*) die "test ${name} failed" ;;
+        esac
+    done
+    die "CANNOT CHECK: no full run of ${name} in ${TEST_TIMEOUT_S} s"
+}
+
 cmd_upload() {
     local port
     port="$(resolve_port "${1:-}")"
     section "upload to ${port}"
     require_board "${port}"
-    pio run -t upload --upload-port "${port}"
+    pio run -e "${MAIN_ENV}" -t upload --upload-port "${port}"
 }
 
 cmd_monitor() {
@@ -62,11 +106,14 @@ Usage: $(basename -- "$0") [subcommand] [port]
 
   check [port]    toolchain, port access and board MAC (resets the board)
   ports           list attached CH340 devices by stable path
-  build           pio run
+  build           build the firmware and all test programs
   clean           pio run -t clean
   upload [port]   compare the MAC, then build and write the firmware
   monitor [port]  serial monitor at ${SERIAL_BAUD} baud
   flash [port]    upload, then monitor
+  test <name> [port]
+                  compare the MAC, write tests/<name>.cpp to the board and
+                  show one run (replaces the firmware on the board)
   chip-id [port]  identify the chip with esptool (resets the board)
 
 The port is found automatically when one CH340 is attached.
@@ -76,11 +123,12 @@ USAGE
 case "${1:-check}" in
     check)   cmd_check "${2:-}" ;;
     ports)   list_ports ;;
-    build)   pio run ;;
+    build)   cmd_build ;;
     clean)   pio run -t clean ;;
     upload)  cmd_upload "${2:-}" ;;
     monitor) cmd_monitor "${2:-}" ;;
     flash)   cmd_upload "${2:-}"; cmd_monitor "${2:-}" ;;
+    test)    cmd_test "${2:-}" "${3:-}" ;;
     chip-id) port="$(resolve_port "${2:-}")"
              run_esptool --chip esp32s3 --port "${port}" flash_id ;;
     -h | --help | help) usage ;;
