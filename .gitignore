@@ -1,0 +1,27 @@
+# PlatformIO build output. Toolchains live in ~/.platformio.
+.pio/
+
+# JetBrains project state and per-machine MCP configuration.
+.idea/
+.mcp.json
+
+# Scratch space and session artifacts.
+.claude_artifacts/
+.tmp/
+tmp/
+
+# All local secrets (WiFi PSK, passwords) live in one ignored directory.
+etc/secrets/
+secrets/
+*.local.*
+
+# Firmware images read from the board. Not ours to redistribute.
+etc/firmware/
+
+# Claude Code: permission grants are per user.
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+
+.venv/
+__pycache__/
+*.pyc
