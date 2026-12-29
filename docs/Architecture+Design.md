@@ -42,7 +42,7 @@ A camera can also operate without the gateway. The browser then connects to the 
 This is the deployment that the owner plans. It is an example. A person who uses this code can select a different one, for example a camera with no gateway and no internet access.
 
 ```text
- home, IoT network only                                  internet
+ home, IoT networks only                                 internet
 
  cameras ---> gateway (Raspberry Pi) ===tunnel===> VPS ---> viewers
               web page, one stream                 public
@@ -51,7 +51,7 @@ This is the deployment that the owner plans. It is an example. A person who uses
 
 | Part | Task |
 |---|---|
-| IoT network | contains only IoT devices, which are a security risk. It has no access to the network of the laptops, tablets and desktops. |
+| `IoT` and `IoT-5G` networks | contain only IoT devices, which are a security risk. They have no access to the network of the laptops, tablets and desktops. |
 | Cameras | capture the images and serve one stream each. They have no port that is open to the internet. |
 | Gateway, a Raspberry Pi or a similar device | connects to the cameras, serves the web page and the stream |
 | Tunnel, WireGuard | connects the gateway to the VPS |
@@ -59,7 +59,7 @@ This is the deployment that the owner plans. It is an example. A person who uses
 
 Each part has only the work and the access that it needs. Viewers see the address of the VPS, not the address of the home internet connection.
 
-- The camera has a 2.4 GHz radio only. If the IoT devices have separate 2.4 GHz and 5 GHz networks, the camera must use the 2.4 GHz network.
+- The camera has a 2.4 GHz radio only, so it must join `IoT` and cannot join `IoT-5G`. These are example names.
 - The gateway starts the tunnel, so the home router needs no open port.
 - The web page is visible from the internet, so it needs access control, see OD-8.
 
