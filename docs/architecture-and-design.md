@@ -56,7 +56,7 @@ These values come from the installed SDK (Arduino core 2.0.17):
 | AD-08 | A PIR sensor and a lamp at the run | proposed |
 | AD-09 | 1024x768 for live video, 2048x1536 for still images | proposed |
 | AD-10 | Constant power at both devices, no battery | accepted |
-| AD-11 | One application for both cameras, with a role setting | proposed |
+| AD-11 | One application for both cameras, with a role setting | accepted |
 
 ### AD-01: C and C++ for all application code
 
@@ -173,7 +173,7 @@ Battery findings, if this decision changes:
 
 ### AD-11: One application for both cameras
 
-Status: proposed, 2026-12-28
+Status: accepted, 2026-12-28
 
 Decision: Write one application and one firmware image. Each device stores its role, `coop` or `run`, in its non-volatile memory. The role selects the trigger, the lamp control and the thresholds.
 
