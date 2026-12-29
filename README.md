@@ -184,6 +184,189 @@ Of the pins that are probably free, only GPIO1 and GPIO2 are on ADC1. GPIO14 is 
 | What is the WiFi range and data rate? | Serve images over WiFi at the final location. | [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3) |
 | Are the other two boards the same? | Run the diagnostic on each one. | [#15](https://github.com/JeffreyPeacock/ChickenCam/issues/15) |
 
+## Multithreading and multiprocessing
+
+This section explains how to do more than one thing at a time on this chip. The plan for the application is in [docs/Architecture+Design.md](docs/Architecture+Design.md#threads).
+
+### What the chip can do
+
+| Method | Available | Meaning |
+|---|---|---|
+| Multithreading | yes | Several threads share one program and one memory. FreeRTOS, the small operating system on the chip, calls a thread a task. |
+| Two processors | yes | The chip has two equal cores at 240 MHz. One task on each core runs at the same instant. This is symmetric multiprocessing (SMP). |
+| Separate processes | no | Each process on a computer has its own protected memory. This chip does not have that. An error in one task can damage the data of a different task or restart the device. |
+
+### How FreeRTOS selects a task
+
+- Each task has a priority from 0 to 24. A higher number is more important.
+- Each core runs the task with the highest priority that is ready and permitted on that core.
+- If a task with a higher priority becomes ready, it interrupts the task that runs. In the test, the longest delay was 13 µs.
+- If two ready tasks have the same priority, they share the core in turns of 1 ms.
+- A task that waits for a queue, a notification, a socket or a timer uses almost no processor time.
+- A task that never waits stops all tasks of lower priority on its core.
+
+A task can be fixed to core 0 or core 1, or it can run on either core. WiFi, TCP/IP and the camera driver are fixed to core 0, and `setup` and `loop` run on core 1. Put long calculations on core 1.
+
+### Create a task
+
+`xTaskCreatePinnedToCore` starts a task. The stack size is in bytes. Each task is a function that does not return.
+
+```cpp
+static void blinkTask(void *) {
+  for (;;) {
+    // Do the work here.
+    vTaskDelay(pdMS_TO_TICKS(500));  // Other tasks run during this time.
+  }
+}
+
+void startBlink() {
+  const BaseType_t created = xTaskCreatePinnedToCore(
+      blinkTask, "blink", 4096, nullptr, /* priority */ 2, nullptr, /* core */ 1);
+  if (created != pdPASS) Serial.println("cannot create the task");
+}
+```
+
+`uxTaskGetStackHighWaterMark(nullptr)` gives the smallest free stack of the current task since it started, in bytes. Measure it during a long test, then select the stack size.
+
+### Send data between tasks
+
+Use a queue. It copies each item and needs no other lock. For a large object, such as a camera frame, send the pointer. The receiver then owns the object and must release it.
+
+This sender never waits. If the queue is full, it discards the oldest frame:
+
+```cpp
+static QueueHandle_t frames = xQueueCreate(1, sizeof(camera_fb_t *));
+
+static void captureTask(void *) {
+  for (;;) {
+    camera_fb_t *frame = esp_camera_fb_get();  // waits for the camera
+    if (frame == nullptr) {
+      vTaskDelay(pdMS_TO_TICKS(100));
+      continue;
+    }
+    while (xQueueSend(frames, &frame, 0) != pdTRUE) {
+      camera_fb_t *oldest = nullptr;
+      if (xQueueReceive(frames, &oldest, 0) == pdTRUE) {
+        esp_camera_fb_return(oldest);
+      }
+    }
+  }
+}
+
+static void sendTask(void *) {
+  camera_fb_t *frame = nullptr;
+  for (;;) {
+    if (xQueueReceive(frames, &frame, portMAX_DELAY) == pdTRUE) {
+      // Send frame->buf, frame->len bytes, to the viewer here.
+      esp_camera_fb_return(frame);
+    }
+  }
+}
+```
+
+The driver needs enough frame buffers. In this example, the sender can hold one frame, the queue one and the capture task one, so set `fb_count` to 4.
+
+### Protect shared data
+
+If two tasks change the same variable, use a lock. In the test, two cores added to one variable without a lock, and about half of the counts were lost. `volatile` does not prevent this.
+
+```cpp
+static SemaphoreHandle_t settingsLock = xSemaphoreCreateMutex();
+static int jpegQuality = 12;
+
+void setQuality(int value) {
+  xSemaphoreTake(settingsLock, portMAX_DELAY);
+  jpegQuality = value;
+  xSemaphoreGive(settingsLock);
+}
+```
+
+Hold a lock for a short time only. Do not send data to the network or write to the SD card while you hold it. For one number or flag, `std::atomic` is sufficient.
+
+### React to an interrupt
+
+An interrupt function runs at once and stops the task on its core. Keep it short: wake a task, and do the work in the task. This example is for a motion sensor on GPIO21. It was compiled, but no sensor was connected.
+
+```cpp
+constexpr int MOTION_PIN = 21;
+static TaskHandle_t motionHandle = nullptr;
+
+static void IRAM_ATTR onMotion() {
+  BaseType_t wake = pdFALSE;
+  vTaskNotifyGiveFromISR(motionHandle, &wake);
+  portYIELD_FROM_ISR(wake);
+}
+
+static void motionTask(void *) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);  // waits for the sensor
+    Serial.println("motion");
+  }
+}
+
+void startMotion() {
+  pinMode(MOTION_PIN, INPUT_PULLDOWN);
+  if (xTaskCreatePinnedToCore(motionTask, "motion", 4096, nullptr, 4,
+                              &motionHandle, 1) == pdPASS) {
+    attachInterrupt(digitalPinToInterrupt(MOTION_PIN), onMotion, RISING);
+  }
+}
+```
+
+In an interrupt function, use only the FreeRTOS functions with names that end in `FromISR`. Do not use `Serial`, `malloc` or a lock there.
+
+### When a second core helps
+
+| Work | Gain from the second core | Reason |
+|---|---|---|
+| Calculation on data in the cache | 2.00 times as fast | each core has its own work |
+| Reads of large data in the PSRAM | 1.03 times as fast | both cores share one connection of about 60 MB/s |
+| Work that waits for the network, the SD card or the camera | not measured | one core can already do other work during the wait |
+
+Camera frames are in the PSRAM. To process a frame faster, read less of it, for example a smaller image.
+
+### Common faults
+
+| Symptom | Probable cause | Correction |
+|---|---|---|
+| Restart with `Task watchdog got triggered` | A task on core 0 did not wait for 5 s. | Move the work to core 1, or add a wait. |
+| Restart with `Stack canary watchpoint triggered` | The stack of a task is too small. | Increase the stack size. Do not put large arrays on the stack. |
+| Capture stops | A task did not return a frame buffer. | Call `esp_camera_fb_return` on each path, also after an error. |
+| Two tasks wait forever | Each task holds a lock that the other one needs. | Always take the locks in the same order. |
+| Wrong values that occur rarely | Shared data has no lock. | Use a queue or a lock. |
+
+`tests/threads.cpp` proves the parallel work, the priorities, the queue and the lock. See [Test programs](#test-programs).
+
+## Test programs
+
+Each file in `tests/` is a small firmware that proves one idea. Connect one board to the computer, then run a program by its name:
+
+```bash
+./scripts/cam-dev.sh test threads
+```
+
+The command compares the MAC, writes the program to the board and shows one run. The program replaces the firmware on the board. To write the diagnostic again, run `./scripts/cam-dev.sh upload`.
+
+| Program | What it proves | Result |
+|---|---|---|
+| `threads` | Tasks run in parallel on two cores. | passed on 2026-12-29 on one board |
+| `sdcard` | The SD card is fast enough for video, and recording does not decrease the frame rate. | did not run on 2026-12-29, because no card answered |
+
+Measurements from `threads`:
+
+| Measurement | Result |
+|---|---|
+| Two blocks of calculation, one core and two cores | 503.7 ms and 252.3 ms, 2.00 times as fast |
+| PSRAM read, one core and two cores | 60.2 MB/s and 62.2 MB/s, 1.03 times as fast |
+| Longest delay of a high-priority task while its core is busy | 13 µs |
+| Queue from core 1 to core 0 | 20,000 items, 0 errors, 1.6 µs for each item |
+| Slow receiver, queue that discards the oldest item | longest send 6 µs, 73 of 100 items discarded |
+| Two cores that add to one variable with no lock | 100,412 of 200,000 counts, so shared data needs a lock |
+
+`sdcard` needs a FAT32 card in the slot and 64 MB of free space. It does not format the card. It writes one file, `cctest.bin`, and deletes it.
+
+At 1024x768 and 27.8 frames per second, one camera makes about 0.59 MB/s. That is about 2.1 GB for each hour and 51 GB for each day. A 32 GB card holds about 15 hours, and a 128 GB card holds about 60 hours. These numbers are calculated from the measured frame size.
+
 ## Layout
 
 | Path | Contents |
@@ -191,6 +374,7 @@ Of the pins that are probably free, only GPIO1 and GPIO2 are on ADC1. GPIO14 is 
 | `platformio.ini` | build configuration: 16 MB flash, octal PSRAM, two application partitions |
 | `include/board_pins.h` | camera pin map |
 | `src/main.cpp` | diagnostic firmware |
+| `tests/` | test programs that prove one idea each, see [Test programs](#test-programs) |
 | `scripts/cam-dev.sh` | build, upload, monitor and board check |
 | `docs/Architecture+Design.md` | requirements, recommendations and open decisions |
 | `docs/board-config.md` | identifiers, fields and labels of the ticket board |

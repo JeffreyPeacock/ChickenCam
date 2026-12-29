@@ -65,19 +65,84 @@ Each part has only the work and the access that it needs. Viewers see the addres
 
 ### Threads
 
-The chip has two cores and runs FreeRTOS, a small real-time operating system. FreeRTOS calls a thread a task. Tasks run in parallel on the two cores, and tasks on one core share it by priority. When a task waits for a frame, a socket or a timer, another task runs.
+This section gives the design. `README.md` explains the methods with code examples, see [Multithreading and multiprocessing](../README.md#multithreading-and-multiprocessing).
 
-There are no separate processes. All tasks share one memory space, so an error in one task can stop the whole device.
+The chip has two cores and runs FreeRTOS, a small real-time operating system. FreeRTOS calls a thread a task. One task on each core runs at the same instant, and the tasks on one core share it by priority. When a task waits for a frame, a socket or a timer, another task runs.
 
-These values come from the installed SDK (Arduino core 2.0.17):
+There are no separate processes. All tasks share one memory space, so an error in one task can stop the whole device. The design accepts this: the watchdog restarts the device, and the gateway connects again.
 
-| Task | Core |
+#### Tasks of the system
+
+These values come from the installed SDK (Arduino core 2.0.17). The highest possible priority is 24.
+
+| Task | Core | Priority |
+|---|---|---|
+| WiFi | 0 | not read |
+| Camera driver | 0 | not read |
+| High-resolution timer | not read | 22 |
+| System events | not read | 20 |
+| TCP/IP | 0 | 18 |
+| HTTP server | no fixed core by default | 5 by default |
+| Arduino `setup` and `loop` | 1 | 1 |
+
+#### Tasks of the application
+
+The four tasks are from AD-03, which is proposed. The priorities and stack sizes below are first values for a test, not measured values.
+
+| Task | Core | Priority | Stack | Waits for |
+|---|---|---|---|---|
+| Capture | 1 | 6 | 4 KB | the next frame from the driver |
+| Stream | no fixed core | 5 | 4 KB | a frame in the queue, then the socket |
+| Control | no fixed core | 5 | 4 KB | a request or a command on the control port |
+| Analysis | 1 | 3 | 6 KB | a timer, or a frame if AD-07 stays |
+
+- All priorities are below TCP/IP, so the application cannot delay the network.
+- Capture is the highest, because a late capture loses a frame. It does little work, so it does not keep the other tasks waiting.
+- Analysis is the lowest, because a late result is acceptable.
+- Stream and Control are the tasks of the two HTTP server instances in AD-05. The application does not create more tasks for them.
+- If the owner accepts AD-16, a fifth small task waits for the interrupt of the PIR sensor. Analysis then measures only the light and needs no frames.
+
+#### Data between the tasks
+
+```
+camera driver --> Capture --> queue of 1 frame --> Stream --> image port
+                                                     ^
+PIR interrupt --> Motion ---- start and stop --------+
+                                                     |
+control port <--> Control --- settings, commands ----+
+                     ^
+                     +------- events from Motion, light level from Analysis
+```
+
+1. A frame pointer moves through the queue. The image data is not copied.
+2. One task owns a frame at a time. The task that receives it must return it to the driver.
+3. If the queue is full, Capture discards the oldest frame (AD-04). A slow viewer gets fewer frames and never delays Capture.
+4. If two tasks need the same frame, the frame needs a count of its users. The last user returns it. Prefer a design that does not need this.
+5. Only Control changes the settings. The other tasks read them with a lock.
+6. Only one task calls the functions that change the camera sensor. The other tasks send it a request.
+7. An interrupt function only wakes a task.
+
+The number of frame buffers must be one more than the number of frames that the tasks can hold. Capture, the queue and Stream hold one each, so the first value is four. At 1024x768 a frame is about 21 KB, but the driver reserves more for each buffer. Measure the free PSRAM.
+
+#### Limits from the measurements
+
+`tests/threads.cpp` ran on one board on 2026-12-29. `README.md` has all numbers.
+
+| Measurement | Effect on the design |
 |---|---|
-| WiFi | 0 |
-| TCP/IP | 0 |
-| Camera driver | 0 |
-| Arduino `setup` and `loop` | 1 |
-| HTTP server | no fixed core by default |
+| A calculation on two cores is 2.00 times as fast. | Analysis on core 1 does not take time from WiFi on core 0. |
+| A PSRAM read on two cores is 1.03 times as fast. | Do not divide the processing of one frame between two cores. Read fewer bytes. |
+| A busy task delays a more important task by 13 µs at most. | Priorities are sufficient to protect Capture. |
+| A queue transfer takes 1.6 µs. | The cost of four separate tasks is small. |
+| Two cores without a lock lost about half of the counts. | Rules 2, 5 and 6 above are necessary. |
+
+The test did not use the camera or WiFi. A test of the four tasks with both of them in use is the work of [#4](https://github.com/JeffreyPeacock/ChickenCam/issues/4).
+
+#### Protection against a stop
+
+- The watchdog monitors the idle task of core 0 with a limit of 5 s. It does not monitor core 1.
+- Capture, Analysis and Motion can stop on core 1 and the watchdog does not see it. Register each of these tasks with `esp_task_wdt_add`, and let each one report at least once in 5 s. Each wait must then be shorter than 5 s.
+- Each send to a socket needs a time limit. If the gateway disappears, Stream must stop its wait and accept a new connection (AD-14).
 
 ## Decision log
 
@@ -87,7 +152,7 @@ These values come from the installed SDK (Arduino core 2.0.17):
 | AD-02 | A permanent lamp in the coop | accepted | none |
 | AD-03 | FreeRTOS tasks for capture, analysis, stream and control | proposed | [#4](https://github.com/JeffreyPeacock/ChickenCam/issues/4) |
 | AD-04 | Discard old frames when a viewer is slow | proposed | [#5](https://github.com/JeffreyPeacock/ChickenCam/issues/5) |
-| AD-05 | A second HTTP server instance for the stream | proposed | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
+| AD-05 | A second HTTP server instance for the stream | accepted | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
 | AD-06 | Sensor exposure and gain as the light measurement | proposed | [#8](https://github.com/JeffreyPeacock/ChickenCam/issues/8) |
 | AD-07 | Motion detection by frame comparison in the coop | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 | AD-08 | A PIR sensor and a lamp at the run | proposed | [#10](https://github.com/JeffreyPeacock/ChickenCam/issues/10) |
@@ -98,6 +163,7 @@ These values come from the installed SDK (Arduino core 2.0.17):
 | AD-13 | The cameras are on an isolated network | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | AD-14 | One stream for each camera, and a gateway for all viewers | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | AD-15 | Internet access through a VPS and a tunnel | accepted | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
+| AD-16 | A PIR sensor for motion detection in the coop, in place of AD-07 | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 
 ### AD-01: C and C++ for all application code
 
@@ -126,13 +192,15 @@ Decision: Divide the application into the four tasks below. Use FreeRTOS tasks, 
 Reason: One task can work while a different task waits. FreeRTOS tasks set the core, the priority and the stack size directly.
 
 | Task | Core | Work |
-|---|---|---|---|
+|---|---|---|
 | Capture | 1 | gets each frame and gives it to the other tasks |
 | Analysis | 1, lower priority than capture | motion and light level |
 | Stream | no fixed core | sends frames to the viewers |
 | Control | no fixed core | web page, settings, status |
 
 A watchdog (a timer that restarts a device that stops) monitors the idle task of core 0 with a limit of 5 s. A task on core 0 that never waits causes a restart.
+
+The test program `tests/threads.cpp` passed on one board on 2026-12-29. Two cores did a calculation 2.00 times as fast as one core. Two cores read the PSRAM only 1.03 times as fast as one core, because they share one connection to it. The camera frames are in the PSRAM, so a second core does not make work that is limited by frame reads faster.
 
 ### AD-04: Discard old frames when a viewer is slow
 
@@ -146,11 +214,20 @@ A frame buffer must go back to the driver after the last task uses it. If it doe
 
 ### AD-05: A second HTTP server instance for the stream
 
-Status: proposed, 2026-12-28
+Status: accepted, 2026-12-29
 
 Decision: Serve the stream from its own HTTP server instance, on a second port.
 
 Reason: One instance runs its handlers in one task. A stream handler that does not return blocks all other pages.
+
+The owner set these two ports as the minimum:
+
+| Port | Direction | Use |
+|---|---|---|
+| Control | both directions | commands and settings to the camera, status and events from the camera |
+| Image | from the camera | the MJPEG stream, AD-12 |
+
+A WebSocket is a connection that stays open and on which both sides can send at any time. The installed SDK supports it. With a WebSocket on the control port, the camera can report an event at once and the gateway does not have to ask repeatedly. See OD-10.
 
 ### AD-06: Sensor exposure and gain as the light measurement
 
@@ -280,6 +357,27 @@ Reason: The address of the home internet connection stays hidden from viewers, a
 - The details of the tunnel are not written yet. They follow a tunnel that is in use for a different application.
 - If the VPS only forwards connections, each viewer adds one stream to the upload traffic of the home connection, about 4.7 Mbit/s at 1024x768. If the VPS receives one stream and copies it for the viewers, the upload traffic does not increase. See OD-9.
 
+### AD-16: A PIR sensor for motion detection in the coop
+
+Status: proposed, 2026-12-29
+
+Decision: Connect a PIR sensor to one GPIO of the coop camera. Its output causes an interrupt, and the interrupt wakes the task that starts the stream. If the owner accepts this, it replaces AD-07.
+
+Reason: The owner asked for a low-cost sensor in place of image comparison. The sensor does the detection, so the chip decodes and compares no frames. The run uses the same sensor in AD-08, so both devices have the same trigger.
+
+| Sensor | Supply | Current | Notes |
+|---|---|---|---|
+| AM312, PIR | 2.7 to 12 V | 0.1 mA in the datasheet | recommended. 3 to 5 m, output stays on for 2 s, -20 to 60 °C, no adjustment |
+| HC-SR501, PIR | 4.5 to 20 V | not compared | adjustable. Users report false alarms near WiFi |
+| RCWL-0516, microwave | 4 to 28 V | not compared | detects movement through walls, so it can react to movement outside the coop |
+
+The data comes from seller and datasheet copies and from user reports. No sensor was tested.
+
+- A PIR sensor detects a warm object that moves against a background of a different temperature. On a hot day it can miss a chicken.
+- It does not see through glass or clear plastic. The enclosure needs an opening for it.
+- It gives motion or no motion. It cannot show where the motion is, or if the animal is a chicken.
+- GPIO21 is the first choice. It is probably free, it is not an ADC pin, and it can wake the chip from deep sleep. The header labels must confirm that it is available (#14).
+
 ## Open decisions
 
 | Number | Question | Effect | Ticket |
@@ -293,3 +391,5 @@ Reason: The address of the home internet connection stays hidden from viewers, a
 | OD-7 | How does a camera report an event, such as a PIR detection, to the gateway? | AD-08, AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | OD-8 | Who can view the web page from the internet, and how do they sign in? | AD-15 | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
 | OD-9 | Is the stream copied for the viewers on the gateway or on the VPS? | AD-15, upload traffic | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
+| OD-10 | Which protocol does the control port use? Recommended: HTTP for the settings, and one WebSocket connection for commands and events. | AD-05, OD-7 | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
+| OD-11 | Does a camera record to an SD card as backup storage, and when? | AD-14, frame rate | [#17](https://github.com/JeffreyPeacock/ChickenCam/issues/17) |
