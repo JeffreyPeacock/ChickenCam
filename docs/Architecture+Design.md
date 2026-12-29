@@ -24,7 +24,18 @@ This document records the requirements, the architecture and each design decisio
 
 ## Architecture
 
-There are two devices with the same hardware. Each device captures images, measures light and motion, and serves images over WiFi. The part that receives the images is not decided, see OD-1.
+There are two cameras with the same hardware. Each camera captures images, measures light and motion, and serves one stream over WiFi.
+
+The cameras are intended for an isolated network, a DMZ (a network that is separated from the home network). A gateway on the same network connects to each camera and serves the web page. All viewers see the same stream from the gateway. See AD-12 to AD-14.
+
+```text
+coop camera --- one MJPEG stream ---+
+                                    +--> gateway ---> web page, many viewers
+run camera  --- one MJPEG stream ---+
+|<-------------- isolated network --------------->|
+```
+
+A camera can also operate without the gateway. The browser then connects to the camera directly, and one viewer is possible at a time.
 
 ### Threads
 
@@ -57,6 +68,9 @@ These values come from the installed SDK (Arduino core 2.0.17):
 | AD-09 | 1024x768 for live video, 2048x1536 for still images | proposed | [#12](https://github.com/JeffreyPeacock/ChickenCam/issues/12) |
 | AD-10 | Constant power at both devices, no battery | accepted | none |
 | AD-11 | One application for both cameras, with a role setting | accepted | [#7](https://github.com/JeffreyPeacock/ChickenCam/issues/7) |
+| AD-12 | MJPEG over HTTP as the stream method | proposed | [#1](https://github.com/JeffreyPeacock/ChickenCam/issues/1) |
+| AD-13 | The cameras are on an isolated network | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| AD-14 | One stream for each camera, and a gateway for all viewers | proposed | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 
 ### AD-01: C and C++ for all application code
 
@@ -189,11 +203,53 @@ Reason: The two devices have the same hardware. Capture, streaming, WiFi, the we
 - A device with no role must not select one. It must show an error on the serial port and on the web page.
 - Examine this decision again if the hardware of the two devices becomes different.
 
+### AD-12: MJPEG over HTTP
+
+Status: proposed, 2026-12-28
+
+Decision: Each camera opens a TCP port and waits for a client. The stream is one HTTP response that does not end, with one JPEG image after another.
+
+Reason: A browser and most video applications can read it, and the sensor makes the JPEG images. The same stream serves the gateway, a browser or a recorder.
+
+Other methods that were examined:
+
+- RTSP with RTP over UDP: a browser cannot read it, and it needs more code on the camera. A gateway can supply it to other applications.
+- UDP packets in our own format: only an application that we write can read them. A 21 KB frame needs about 15 packets.
+- UDP multicast: WiFi does not send lost multicast packets again, and access points usually send multicast at a low data rate.
+
+### AD-13: Isolated network
+
+Status: accepted, 2026-12-28
+
+Decision: The cameras are intended for an isolated network, separated from the home network.
+
+Reason: The owner set this. A fault or an attack on a camera must not reach other devices.
+
+Do not write addresses, network names or firewall rules in this repository.
+
+### AD-14: One stream for each camera, and a gateway
+
+Status: proposed, 2026-12-28. The owner described this as likely.
+
+Decision: Each camera serves one stream client. A gateway on the isolated network connects to the cameras, serves the web page and gives all viewers the same stream. The gateway is possibly a Raspberry Pi 4. The device is not decided.
+
+Reason: Each viewer that connects to a camera adds its own traffic, about 4.7 Mbit/s at 1024x768. With the gateway, the WiFi traffic does not increase with the number of viewers.
+
+- The camera must refuse a second stream client with a clear HTTP error.
+- If the gateway stops without closing its connection, the camera must detect this and release the connection. If it does not, the gateway cannot connect again.
+- The access control for viewers moves to the gateway. The camera must still limit who can change its settings.
+- AD-05 stays necessary, because the stream blocks its own server instance. The camera needs only a small endpoint for settings and status.
+- AD-07 can move to the gateway, see OD-5.
+- AD-01 applies to the camera application. Existing software can be sufficient for the gateway.
+
 ## Open decisions
 
 | Number | Question | Effect | Ticket |
 |---|---|---|---|
-| OD-1 | Does the stream go only to a browser that has the page open, or also to a computer that records it? | the whole stream design, AD-04, AD-05 and AD-07 | [#1](https://github.com/JeffreyPeacock/ChickenCam/issues/1) |
+| OD-1 | Does the stream go only to a browser that has the page open, or also to a computer that records it? AD-14 answers this if it is accepted: the stream goes to the gateway, and recording is a function of the gateway. | the whole stream design, AD-04, AD-05 and AD-07 | [#1](https://github.com/JeffreyPeacock/ChickenCam/issues/1) |
 | OD-2 | What must happen when a predator is detected: a message, a recording, a lamp or a sound? | AD-08 | [#11](https://github.com/JeffreyPeacock/ChickenCam/issues/11) |
 | OD-3 | Closed on 2026-12-28 by AD-10. The question was: is there mains power at the coop and at the run? | none | none |
 | OD-4 | Is the WiFi signal sufficient at both locations? Measure it there. | image size and frame rate | [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3) |
+| OD-5 | Does motion detection run on the camera or on the gateway? | AD-07, WiFi traffic | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
+| OD-6 | Which device is the gateway, and does it use existing software or our own program? | AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| OD-7 | How does a camera report an event, such as a PIR detection, to the gateway? | AD-08, AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
