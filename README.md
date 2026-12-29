@@ -197,6 +197,7 @@ Of the pins that are probably free, only GPIO1 and GPIO2 are on ADC1. GPIO14 is 
 | `docs/datasheet/` | copies of the vendor datasheets, with source links and a [disclaimer](docs/datasheet/README-DISCLAIMER.md) |
 | `docs/SHA256SUMS` | checksums of the datasheets |
 | `scripts/check-public.sh` | finds private data in the files and commits |
+| `scripts/hooks/` | git hook that refuses a push if private data is found |
 | `etc/board.local.txt` | the MAC of each board, ignored by git |
 | `etc/firmware/` | factory firmware copy, ignored by git |
 | `etc/secrets/` | the location for WiFi passwords, ignored by git. Create it when you need it. |

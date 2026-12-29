@@ -60,7 +60,7 @@ The diagnostic replaced the factory demo `led_strip` on 2026-12-28. A copy is in
 CI (automatic remote tests, `.github/workflows/tests.yml`) runs the first three gates on each push. Run all of them locally first, because a push to this repository is public immediately:
 
 ```bash
-shellcheck -x scripts/*.sh scripts/lib/*.sh    # must print nothing
+shellcheck -x scripts/*.sh scripts/lib/*.sh scripts/hooks/*    # must print nothing
 ./scripts/check-public.sh                      # before each commit and push
 ./scripts/cam-dev.sh build                     # must end in [SUCCESS]
 ./scripts/cam-dev.sh check                     # when the board is attached
@@ -75,6 +75,7 @@ shellcheck -x scripts/*.sh scripts/lib/*.sh    # must print nothing
 
 - PUBLIC repository and PUBLIC board: `JeffreyPeacock/ChickenCam`. Commits, pushes, tickets, comments and board items must not contain personal data, secrets or network identification. That includes MAC and IP addresses, WiFi names, host names, email addresses, home paths, locations and camera images of the property. Read the full text before you send it.
 - Board and field identifiers, labels and views: `docs/board-config.md`.
+- The hook `scripts/hooks/pre-push` runs `check-public.sh` and refuses the push if it fails. In a new clone, run `git config core.hooksPath scripts/hooks`. Do not use `--no-verify`.
 - `check-public.sh` finds only fixed patterns. It cannot find a WiFi name, a location or an image, and it does not read tickets.
 - The commit author must use the GitHub no-reply address. `git config user.email` is set for this repository.
 - GitHub account: `JeffreyPeacock`, for every GitHub operation. The default `gh` account can be a different one. Run each command as `GH_TOKEN=$(gh auth token --user JeffreyPeacock) gh ...`, and do not run `gh auth switch`, because all sessions share that setting. For a remote, use the SSH host alias `github-jeffreypeacock`. Before a push, make sure that the remote and the commit author belong to this account.

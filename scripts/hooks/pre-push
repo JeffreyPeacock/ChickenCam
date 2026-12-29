@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Refuses a push if the private data check fails or cannot run.
+set -euo pipefail
+exec "$(git rev-parse --show-toplevel)/scripts/check-public.sh" >&2

@@ -19,7 +19,7 @@ jobs:
           fetch-depth: 0
 
       - name: shellcheck
-        run: shellcheck -x scripts/*.sh scripts/lib/*.sh
+        run: shellcheck -x scripts/*.sh scripts/lib/*.sh scripts/hooks/*
 
       - name: private data
         run: ./scripts/check-public.sh
