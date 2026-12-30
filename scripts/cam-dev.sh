@@ -46,6 +46,16 @@ cmd_check() {
     [[ ${FAILURES} -eq 0 ]] || exit 1
 }
 
+# ESP-IDF ignores a change of sdkconfig.defaults while the file that it made
+# from it exists.
+use_new_configuration() {
+    local made="sdkconfig.${MAIN_ENV}"
+    if [[ -e ${made} && sdkconfig.defaults -nt ${made} ]]; then
+        info "sdkconfig.defaults is newer, so ${made} is made again"
+        rm -- "${made}"
+    fi
+}
+
 # Builds the firmware and all test programs, so CI compiles each of them.
 cmd_build() {
     local file
@@ -54,6 +64,7 @@ cmd_build() {
         [[ -e ${file} ]] || die 'CANNOT CHECK: no test program in tests/'
         envs+=(-e "test-$(basename -- "${file}" .cpp)")
     done
+    use_new_configuration
     pio run "${envs[@]}"
 }
 
@@ -138,6 +149,7 @@ cmd_upload() {
     port="$(resolve_port "${1:-}")"
     section "upload to ${port}"
     require_board "${port}"
+    use_new_configuration
     pio run -e "${MAIN_ENV}" -t upload --upload-port "${port}"
 }
 

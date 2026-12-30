@@ -119,7 +119,7 @@ static Frame readFrame(int s, uint8_t *buffer, size_t size) {
 }
 
 static bool waitForNoClient() {
-  for (int i = 0; i < 70; i++) {
+  for (int i = 0; i < 110; i++) {
     if (!streamStatus().active) return true;
     delay(100);
   }
@@ -181,7 +181,7 @@ static void testServers(uint8_t *buffer, size_t size) {
   const bool released = waitForNoClient();
   Serial.printf("a client that reads nothing: released after %.1f s\n",
                 (millis() - start) / 1000.0f);
-  report("a client that stops is disconnected (below 7 s)", released);
+  report("a client that stops is disconnected (below 11 s)", released);
   if (s >= 0) close(s);
   delay(1000);  // the network layer releases the memory of the connection
 

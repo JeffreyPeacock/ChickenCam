@@ -34,8 +34,8 @@ const char RESPONSE[] =
     "Cache-Control: no-store\r\n"
     "Connection: close\r\n\r\n";
 
-// A client that reads nothing for 3 s stops the stream. If a part of the data
-// was sent before that, one more wait of 3 s follows.
+// A client that reads nothing for 5 s stops the stream. If a part of the data
+// was sent before that, one more wait of 5 s follows.
 bool sendAll(int socket, const char *data, size_t length) {
   while (length > 0) {
     if (stopSender) return false;
@@ -146,7 +146,7 @@ bool streamServerStart() {
   config.server_port = STREAM_PORT;
   config.ctrl_port += 1;  // the control server uses the default
   config.max_open_sockets = 3;
-  config.send_wait_timeout = 3;
+  config.send_wait_timeout = 5;
   config.close_fn = onClose;
   if (httpd_start(&server, &config) != ESP_OK) return false;
   // With "/", a browser needs only the address and the port.

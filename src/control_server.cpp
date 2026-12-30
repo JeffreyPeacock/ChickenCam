@@ -14,6 +14,50 @@ namespace {
 httpd_handle_t server = nullptr;
 std::atomic<bool> restart{false};
 
+// A browser shows the last image when a stream stops, with no message. This
+// page asks for the status and opens the stream again.
+const char PAGE[] = R"(<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>ChickenCam</title>
+<meta name="viewport" content="width=device-width">
+<style>body{margin:0;background:#111;color:#ddd;font:16px sans-serif;text-align:center}
+img{max-width:100%;max-height:92vh}</style></head>
+<body><img id="image" alt="camera image"><div id="text">connecting</div><script>
+const image = document.getElementById("image");
+const text = document.getElementById("text");
+let refused = false;
+function open() {
+  refused = false;
+  image.src = `http://${location.hostname}:81/stream?${Date.now()}`;
+}
+image.onerror = () => { refused = true; };
+async function check() {
+  try {
+    const answer = await fetch("/status", {signal: AbortSignal.timeout(4000)});
+    const {stream, wifi_rssi} = await answer.json();
+    if (refused && stream.active) {
+      text.textContent = "a different viewer uses the camera";
+    } else if (!stream.active) {
+      text.textContent = "connecting";
+      open();
+    } else {
+      text.textContent = `${stream.fps} frames/s, signal ${wifi_rssi} dBm`;
+    }
+  } catch (error) {
+    text.textContent = "no connection to the camera";
+  }
+  setTimeout(check, 2000);
+}
+open();
+setTimeout(check, 2000);
+</script></body></html>
+)";
+
+esp_err_t onPage(httpd_req_t *request) {
+  httpd_resp_set_type(request, "text/html");
+  httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+  return httpd_resp_sendstr(request, PAGE);
+}
+
 esp_err_t sendJson(httpd_req_t *request, const char *json) {
   httpd_resp_set_type(request, "application/json");
   httpd_resp_set_hdr(request, "Cache-Control", "no-store");
@@ -103,7 +147,8 @@ bool controlServerStart() {
   config.max_open_sockets = 4;
   config.lru_purge_enable = true;  // a new client replaces the oldest one
   if (httpd_start(&server, &config) != ESP_OK) return false;
-  return addHandler("/status", HTTP_GET, onStatus) &&
+  return addHandler("/", HTTP_GET, onPage) &&
+         addHandler("/status", HTTP_GET, onStatus) &&
          addHandler("/set", HTTP_POST, onSet) &&
          addHandler("/restart", HTTP_POST, onRestart);
 }

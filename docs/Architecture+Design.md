@@ -233,7 +233,7 @@ A WebSocket is a connection that stays open and on which both sides can send at 
 
 The basic firmware has both ports. The control port uses HTTP requests with JSON answers. It has no WebSocket yet, because there are no events to send before motion detection exists (#9).
 
-The handler of the image port gives the socket to a separate sender task and returns. The server task can then refuse a second client, and it sees when the client disconnects. If a client reads nothing, the sender stops after 3 s to 6 s.
+The handler of the image port gives the socket to a separate sender task and returns. The server task can then refuse a second client, and it sees when the client disconnects. If a client reads nothing, the sender stops after 5 s to 11 s. The control port also has a small page for a browser, which opens the stream again after a stop. The gateway page can replace it later.
 
 ### AD-06: Sensor exposure and gain as the light measurement
 

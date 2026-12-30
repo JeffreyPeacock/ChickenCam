@@ -1,0 +1,4 @@
+dependencies:
+  # The newest version that was tested here with ESP-IDF 4.4. Version 2.1.9
+  # needs ESP-IDF 5.1.
+  espressif/esp32-camera: "==2.0.15"

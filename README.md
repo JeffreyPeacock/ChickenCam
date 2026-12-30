@@ -16,7 +16,7 @@ You need PlatformIO (`pio`) on your `PATH`. PlatformIO supplies esptool, so you 
 4. Run `./scripts/cam-dev.sh upload`. It builds the firmware and writes it to the board.
 5. Write two lines to `etc/secrets/wifi.txt`: `WIFI_SSID=` with the name of your WiFi network, and `WIFI_PASSWD=` with its password. Git ignores this file. The network must be a 2.4 GHz network.
 6. Run `./scripts/cam-dev.sh wifi`. It sends the two values to the board over USB and shows the address of the board.
-7. Build the client with `make -C client`, then run `client/camclient ADDRESS view`.
+7. Build the client with `make -C client`, then run `client/camclient ADDRESS view`. As an alternative, open `http://ADDRESS` in a browser.
 
 The board keeps the WiFi values in its flash memory, which is not encrypted. A person who has the board can read them. The firmware image does not contain them.
 
@@ -196,11 +196,12 @@ Both ports use HTTP, so a browser or `curl` can also connect to them. In the exa
 | Port | Request | Result |
 |---|---|---|
 | 81, images | `GET /` or `GET /stream` | MJPEG: one HTTP answer that does not end, with one JPEG image after another |
+| 80, control | `GET /` | a page for a browser that shows the stream |
 | 80, control | `GET /status` | the state of the device, the camera settings and the stream, in JSON |
 | 80, control | `POST /set?size=640x480&quality=20` | changes one or more settings and returns all of them |
 | 80, control | `POST /restart` | restarts the device |
 
-To see the images in a browser, open `http://ADDRESS:81`. Close the client first, because the camera serves one viewer.
+To see the images in a browser, open `http://ADDRESS`. Close the client first, because the camera serves one viewer. If the stream stops, this page connects again. The address `http://ADDRESS:81` shows only the stream, and a browser then keeps the last image when the stream stops.
 
 ```bash
 curl http://ADDRESS/status
@@ -420,20 +421,32 @@ Measurements from `threads`:
 
 | Measurement | Result |
 |---|---|
-| Stream at 1024x768 | 100 of 100 frames complete, 27.5 frames per second |
-| Answer of the control port during the stream | 110 ms |
-| Client that stays connected but reads nothing | released after 6.4 s |
+| Stream at 1024x768 | 100 of 100 frames complete, 18.1 frames per second with a camera clock of 16 MHz |
+| Answer of the control port during the stream | about 200 ms |
+| Client that stays connected but reads nothing | released after 10.8 s |
 | 20 connections one after another | no memory lost |
 
-`camclient` measured the stream over WiFi on 2026-12-29, with a camera clock of 16 MHz. The signal was -48 dBm, and the computer was on a different network behind a router and its own WiFi:
+`camclient` measured the stream over WiFi on 2026-12-29. The signal was -46 dBm, and the computer was on a different network behind a router and its own WiFi:
 
 | Image size | Frames per second | Data rate |
 |---|---|---|
-| 640x480 | 14.3 | 1.7 Mbit/s |
-| 1024x768 | 8.2 to 9.9 in six runs | 2.1 to 2.5 Mbit/s |
-| 2048x1536 | 6.1 | 5.0 Mbit/s |
+| 640x480 | 18.0 | 1.7 Mbit/s |
+| 1024x768 | 18.3 | 3.3 Mbit/s |
+| 2048x1536 | 9.1 | 7.7 Mbit/s |
 
-No frame was damaged. The rate changes with time, and a pause of 1.6 s occurred one time in 15 s of streaming. See [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3).
+No frame was damaged. The longest pause between two frames was 0.16 s in 15 s. A change of the image size was visible after 0.15 s to 0.26 s. At 1024x768 the camera is now the limit, because the board reads 18.1 frames per second without WiFi.
+
+### The network values of the build
+
+The first firmware used the compiled Arduino libraries, and its stream often stopped for 1 s to 2 s or ended. Two values in these libraries cause that, and a program cannot change them:
+
+| Value | Arduino libraries | This firmware |
+|---|---|---|
+| TCP send buffer | 5760 bytes | 65534 bytes |
+| First wait before a lost packet is sent again | 3 s | 1.5 s |
+| 1024x768 stream over the same network | 8.2 to 9.9 frames/s, pauses to 1.6 s | 17.9 to 18.3 frames/s, pauses to 0.16 s |
+
+The application therefore builds the ESP-IDF libraries from source, with the values in `sdkconfig.defaults`. Espressif uses the same buffer size in its [streaming examples](https://github.com/espressif/esp-adf/blob/master/adf_examples/protocols/rtsp_cli/sdkconfig.defaults).
 
 ### The camera clock disturbs WiFi
 
@@ -474,6 +487,9 @@ ChickenCam has the MIT license. Do not copy code from a project with an AGPL, GP
 | Path | Contents |
 |---|---|
 | `platformio.ini` | build configuration: 16 MB flash, octal PSRAM, two application partitions |
+| `sdkconfig.defaults` | ESP-IDF configuration of the application, with the network values |
+| `partitions.csv` | flash layout |
+| `src/idf_component.yml` | version of the camera driver |
 | `include/board_pins.h` | camera pin map |
 | `src/main.cpp` | start of the ChickenCam firmware |
 | `src/cam.cpp` | camera start and settings |

@@ -1,5 +1,6 @@
-// The control port. Each answer is JSON.
+// The control port. Each answer is JSON, except the page.
 //
+//   GET  /                                a page that shows the stream
 //   GET  /status                          the state of the device
 //   POST /set?size=1024x768&quality=12    change camera settings
 //   POST /restart                         restart the device
