@@ -195,10 +195,12 @@ Both ports use HTTP, so a browser or `curl` can also connect to them. In the exa
 
 | Port | Request | Result |
 |---|---|---|
-| 81, images | `GET /stream` | MJPEG: one HTTP answer that does not end, with one JPEG image after another |
+| 81, images | `GET /` or `GET /stream` | MJPEG: one HTTP answer that does not end, with one JPEG image after another |
 | 80, control | `GET /status` | the state of the device, the camera settings and the stream, in JSON |
 | 80, control | `POST /set?size=640x480&quality=20` | changes one or more settings and returns all of them |
 | 80, control | `POST /restart` | restarts the device |
+
+To see the images in a browser, open `http://ADDRESS:81`. Close the client first, because the camera serves one viewer.
 
 ```bash
 curl http://ADDRESS/status
@@ -224,7 +226,7 @@ curl -X POST 'http://ADDRESS/set?size=640x480&quality=20'
 
 | Command | Result |
 |---|---|
-| `camclient ADDRESS view` | shows the images in a window and reads commands from the terminal at the same time |
+| `camclient ADDRESS view` | shows the images in a window and reads commands from the terminal at the same time. If the stream stops, it connects again. |
 | `camclient ADDRESS stream --seconds 10` | measures the frame rate and the data rate, and counts damaged frames |
 | `camclient ADDRESS stream --save DIR` | writes each frame to a file |
 | `camclient ADDRESS status` | shows the state of the camera |
@@ -423,19 +425,49 @@ Measurements from `threads`:
 | Client that stays connected but reads nothing | released after 6.4 s |
 | 20 connections one after another | no memory lost |
 
-`camclient` measured the stream over WiFi on 2026-12-29. The signal was -53 dBm, and the computer was on a different network behind a router and its own WiFi:
+`camclient` measured the stream over WiFi on 2026-12-29, with a camera clock of 16 MHz. The signal was -48 dBm, and the computer was on a different network behind a router and its own WiFi:
 
-| Image size | Frames per second | Data rate | Camera without WiFi |
-|---|---|---|---|
-| 640x480 | 16.7 | 1.9 Mbit/s | 27.8 |
-| 1024x768 | 11.4 | 2.5 Mbit/s | 27.8 |
-| 2048x1536 | 2.9 | 2.7 Mbit/s | 11.1 |
+| Image size | Frames per second | Data rate |
+|---|---|---|
+| 640x480 | 14.3 | 1.7 Mbit/s |
+| 1024x768 | 8.2 to 9.9 in six runs | 2.1 to 2.5 Mbit/s |
+| 2048x1536 | 6.1 | 5.0 Mbit/s |
 
-No frame was damaged. The network path limits the frame rate, not the camera. The cause of the limit is not known yet, see [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3).
+No frame was damaged. The rate changes with time, and a pause of 1.6 s occurred one time in 15 s of streaming. See [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3).
+
+### The camera clock disturbs WiFi
+
+The camera needs a clock signal from the chip. At 20 MHz, the usual value, this clock disturbs the WiFi radio of this board. A temporary firmware changed the clock during one session and sent 1024x768 images, or data of the same kind without the camera:
+
+| Camera clock | Images, two runs | Data without the camera, two runs |
+|---|---|---|
+| 20 MHz | 6.3 and 0.6 frames/s | 1.2 and 1.2 frames/s |
+| 16 MHz | 17.0 and 21.2 frames/s | not measured |
+| 10 MHz | 14.1 and 14.0 frames/s | 15.8 and 15.5 frames/s |
+
+The firmware therefore uses 16 MHz. The camera itself is then slower than in [Camera frame rates](#camera-frame-rates), which used 20 MHz. Other users reported the same interference on [the ESP32 forum](https://esp32.com/viewtopic.php?p=17021) and a better frame rate with a lower clock on [an OV3660 board](https://community.home-assistant.io/t/psa-improve-esphome-fps-with-clock-rate-why/959440).
+
+The camera must start at 20 MHz and change to 16 MHz after that. If it starts at 16 MHz, the driver selects an experimental transfer mode, and no frame arrives. The driver project describes [that mode](https://github.com/espressif/esp32-camera/issues/574) and [a fault with the OV3660 in it](https://github.com/espressif/esp32-camera/issues/853), which driver version 2.1.9 corrects. The installed driver is older.
 
 `sdcard` needs a FAT32 card in the slot and 64 MB of free space. It does not format the card. It writes one file, `cctest.bin`, and deletes it.
 
 At 1024x768 and 27.8 frames per second, one camera makes about 0.59 MB/s. That is about 2.1 GB for each hour and 51 GB for each day. A 32 GB card holds about 15 hours, and a 128 GB card holds about 60 hours. These numbers are calculated from the measured frame size.
+
+## Related projects
+
+Look here before you solve a problem with the camera, WiFi or motion detection again.
+
+| Project | License | Use for ChickenCam |
+|---|---|---|
+| [espressif/esp32-camera](https://github.com/espressif/esp32-camera) | Apache-2.0 | the camera driver. Search its issues first for a camera fault. |
+| [s60sc/ESP32-CAM_MJPEG2SD](https://github.com/s60sc/ESP32-CAM_MJPEG2SD) | AGPL-3.0 | the nearest project: motion detection by image or PIR sensor, SD card recording, MJPEG and RTSP streams, ESP32-S3 and OV3660 |
+| [easytarget/esp32-cam-webserver](https://github.com/easytarget/esp32-cam-webserver) | LGPL-2.1 | web page and camera settings |
+| [rzeldent/esp32cam-rtsp](https://github.com/rzeldent/esp32cam-rtsp) | GPL-3.0 | RTSP stream and configuration page |
+| [arkhipenko/esp32-cam-mjpeg-multiclient](https://github.com/arkhipenko/esp32-cam-mjpeg-multiclient) | BSD-3-Clause | one MJPEG stream for several clients, with FreeRTOS tasks |
+| [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | MIT | candidate for the gateway |
+| [bluenviron/mediamtx](https://github.com/bluenviron/mediamtx) | MIT | candidate for the gateway |
+
+ChickenCam has the MIT license. Do not copy code from a project with an AGPL, GPL or LGPL license into it. You can read such a project to learn the method.
 
 ## Layout
 

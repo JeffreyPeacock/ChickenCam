@@ -33,6 +33,7 @@ Read from the board on 2026-12-28. `README.md` has the full table and the method
 - The camera is an OV3660, PID `0x3660`, and the pin map in `include/board_pins.h` is correct.
 - The PSRAM works: 0 errors in 8,257,524 bytes.
 - The RGB LED is on GPIO48 and its color order is RGB. `neopixelWrite` sends GRB, so exchange the red and green arguments.
+- The camera clock is 16 MHz, because 20 MHz disturbs WiFi on this board. The camera must start at 20 MHz and then change, because a start at 16 MHz selects a driver mode that gives no frames.
 - Do not use 800x600 JPEG. It gives slow, oversized frames. 640x480 and 1024x768 are stable at 27.8 frames per second.
 
 ## Design stage
@@ -73,6 +74,7 @@ make -C client test                            # client, simulated camera
 - `pio` is on `PATH`, outside a virtual environment. The scripts get esptool from PlatformIO, so this project has no `.python-version`.
 - The platform is pinned to `espressif32@7.0.1` (Arduino core 2.0.17). That core includes `esp32-camera` and `esp_http_server`, so the web application needs no external library for them.
 - A utility that prints JSON to the terminal must format it: one value on each line, with an indent of two spaces. This applies to each program and script in this repository. JSON between programs, such as the answer of the control port, stays compact.
+- When a hardware, driver, WiFi or camera problem occurs, look for prior art before you make your own experiments. Search GitHub first (issues of `espressif/esp32-camera` and `espressif/arduino-esp32`, then similar projects), then the web. `README.md` has a list of related projects and their licenses. Put the links that helped into the ticket.
 - In scripts, do not use `... | grep -q` with `set -o pipefail`. `grep -q` exits at the first match and the pipeline can return 141. Read the output into a variable first.
 
 ## Repository

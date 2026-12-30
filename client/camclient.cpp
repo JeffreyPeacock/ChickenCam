@@ -13,11 +13,13 @@
 #include <cctype>
 #include <cerrno>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -306,25 +308,70 @@ int stream(const Options &o) {
   return totals.frames > 0 && totals.damaged == 0 ? 0 : 1;
 }
 
-// Shows the stream in a window and reads commands from the terminal.
+// Holds the newest frame only. A slow window then loses frames, but the image
+// is never old.
+struct Newest {
+  std::mutex lock;
+  std::condition_variable changed;
+  std::vector<char> frame;
+  bool ready = false;
+  bool closed = false;
+};
+
+// Shows the stream in a window and reads commands from the terminal. If the
+// stream stops, for example after a loss of WiFi, it connects again.
 int view(const Options &o) {
+  // ffplay shows a frame at the time that the frame rate gives. With a rate
+  // above the real one, each frame is late and appears at once.
   FILE *player = popen(
-      "ffplay -loglevel error -window_title ChickenCam -fflags nobuffer "
-      "-flags low_delay -probesize 32768 -f mjpeg -i -", "w");
+      "ffplay -loglevel error -autoexit -window_title ChickenCam "
+      "-fflags nobuffer -flags low_delay -probesize 32 -analyzeduration 0 "
+      "-f mjpeg -framerate 60 -i -", "w");
   if (player == nullptr) throw std::runtime_error("cannot start ffplay");
   std::atomic<bool> stop{false};
   std::atomic<bool> ended{false};
-  std::string error;
-  std::thread images([&] {
-    try {
-      readStream(o, [&](const std::vector<char> &frame, const Totals &) {
-        return !stop && fwrite(frame.data(), 1, frame.size(), player) == frame.size() &&
-               fflush(player) == 0;
-      });
-    } catch (const std::exception &e) {
-      error = e.what();
+  Newest newest;
+  std::thread window([&] {
+    std::vector<char> frame;
+    for (;;) {
+      {
+        std::unique_lock<std::mutex> hold(newest.lock);
+        newest.changed.wait(hold, [&] { return newest.ready || newest.closed; });
+        if (newest.closed) break;
+        frame.swap(newest.frame);
+        newest.ready = false;
+      }
+      if (fwrite(frame.data(), 1, frame.size(), player) != frame.size() ||
+          fflush(player) != 0) {
+        break;  // the user closed the window
+      }
     }
     ended = true;
+  });
+  std::thread images([&] {
+    std::string message;
+    while (!stop && !ended) {
+      std::string reason = "the camera closed the stream";
+      try {
+        readStream(o, [&](const std::vector<char> &frame, const Totals &) {
+          if (!message.empty()) std::cout << "connected again" << std::endl;
+          message.clear();
+          {
+            const std::lock_guard<std::mutex> hold(newest.lock);
+            newest.frame = frame;
+            newest.ready = true;
+          }
+          newest.changed.notify_one();
+          return !stop && !ended;
+        });
+      } catch (const std::exception &e) {
+        reason = e.what();
+      }
+      if (stop || ended) break;
+      if (reason != message) std::cout << reason << ", trying again" << std::endl;
+      message = reason;
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
   });
   std::cout << "commands: status, set NAME=VALUE..., restart, quit" << std::endl;
   std::string line;
@@ -347,8 +394,13 @@ int view(const Options &o) {
   }
   stop = true;
   images.join();
+  {
+    const std::lock_guard<std::mutex> hold(newest.lock);
+    newest.closed = true;
+  }
+  newest.changed.notify_one();
+  window.join();
   pclose(player);
-  if (!error.empty()) throw std::runtime_error(error);
   return 0;
 }
 

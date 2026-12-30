@@ -11,6 +11,10 @@ namespace {
 constexpr framesize_t SIZES[] = {FRAMESIZE_QVGA, FRAMESIZE_VGA,  FRAMESIZE_XGA,
                                  FRAMESIZE_HD,   FRAMESIZE_UXGA, FRAMESIZE_QXGA};
 
+// A camera clock of 20 MHz disturbs the WiFi radio of this board, and the
+// stream becomes slow or stops. 16 MHz does not.
+constexpr int CLOCK_MHZ = 16;
+
 struct Setting {
   const char *name;
   int minimum;
@@ -71,6 +75,8 @@ bool camStart() {
   c.pin_vsync = CAM_PIN_VSYNC;
   c.pin_href = CAM_PIN_HREF;
   c.pin_pclk = CAM_PIN_PCLK;
+  // Do not start with 16 MHz. The driver then selects a different transfer
+  // mode, which gives no frames on this board. CLOCK_MHZ follows below.
   c.xclk_freq_hz = 20000000;
   c.ledc_timer = LEDC_TIMER_0;
   c.ledc_channel = LEDC_CHANNEL_0;
@@ -86,6 +92,12 @@ bool camStart() {
   const esp_err_t err = esp_camera_init(&c);
   if (err != ESP_OK) {
     Serial.printf("camera: FAIL, 0x%x (%s)\n", err, esp_err_to_name(err));
+    return false;
+  }
+  sensor_t *sensor = esp_camera_sensor_get();
+  if (sensor == nullptr ||
+      sensor->set_xclk(sensor, LEDC_TIMER_0, CLOCK_MHZ) != 0) {
+    Serial.println("camera: FAIL, cannot change the clock");
     return false;
   }
   return camSet("size", "1024x768", true) == nullptr;

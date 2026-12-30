@@ -1,10 +1,12 @@
 """Tests camclient against a simulated camera. It needs no hardware."""
 
 import json
+import os
 import pathlib
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -107,6 +109,24 @@ class ClientTest(unittest.TestCase):
         result = self.run_client("127.0.0.1", "stream")
         self.assertEqual(result.returncode, 1)
         self.assertIn("already has a client", result.stderr)
+
+    def test_view_connects_again(self):
+        # Each connection ends after 20 frames. A stand-in replaces ffplay.
+        with tempfile.TemporaryDirectory() as directory:
+            player = pathlib.Path(directory) / "ffplay"
+            player.write_text("#!/bin/sh\nexec cat >/dev/null\n")
+            player.chmod(0o755)
+            port = str(self.server.server_address[1])
+            process = subprocess.Popen(
+                [CLIENT, "--stream-port", port, "127.0.0.1", "view"],
+                env={**os.environ, "PATH": f"{directory}:{os.environ['PATH']}"},
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            time.sleep(2.5)
+            output, _ = process.communicate("quit\n", timeout=10)
+        self.assertEqual(process.returncode, 0)
+        self.assertGreaterEqual(Camera.requests.count(("GET", "/stream")), 2)
+        self.assertIn("trying again", output)
+        self.assertIn("connected again", output)
 
     def test_no_camera(self):
         result = self.run_client("--control-port", "1", "127.0.0.1", "status")

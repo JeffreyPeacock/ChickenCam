@@ -149,11 +149,15 @@ bool streamServerStart() {
   config.send_wait_timeout = 3;
   config.close_fn = onClose;
   if (httpd_start(&server, &config) != ESP_OK) return false;
-  httpd_uri_t uri = {};
-  uri.uri = "/stream";
-  uri.method = HTTP_GET;
-  uri.handler = onStream;
-  return httpd_register_uri_handler(server, &uri) == ESP_OK;
+  // With "/", a browser needs only the address and the port.
+  for (const char *path : {"/", "/stream"}) {
+    httpd_uri_t uri = {};
+    uri.uri = path;
+    uri.method = HTTP_GET;
+    uri.handler = onStream;
+    if (httpd_register_uri_handler(server, &uri) != ESP_OK) return false;
+  }
+  return true;
 }
 
 StreamStatus streamStatus() {

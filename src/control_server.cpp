@@ -35,13 +35,14 @@ esp_err_t onStatus(httpd_req_t *request) {
   char json[640];
   snprintf(json, sizeof(json),
            "{\"uptime_s\":%lu,\"reset_reason\":%d,\"free_heap\":%lu,"
-           "\"free_psram\":%lu,\"wifi_rssi\":%d,\"camera\":%s,"
+           "\"free_psram\":%lu,\"wifi_rssi\":%d,\"wifi_channel\":%d,\"camera\":%s,"
            "\"stream\":{\"active\":%s,\"fps\":%.1f,\"frames\":%lu,"
            "\"kilobytes\":%lu,\"camera_errors\":%lu}}",
            static_cast<unsigned long>(esp_timer_get_time() / 1000000),
            static_cast<int>(esp_reset_reason()),
            static_cast<unsigned long>(ESP.getFreeHeap()),
-           static_cast<unsigned long>(ESP.getFreePsram()), WiFi.RSSI(), camera,
+           static_cast<unsigned long>(ESP.getFreePsram()), WiFi.RSSI(),
+           static_cast<int>(WiFi.channel()), camera,
            stream.active ? "true" : "false", stream.framesPerSecond,
            static_cast<unsigned long>(stream.frames),
            static_cast<unsigned long>(stream.kilobytes),
