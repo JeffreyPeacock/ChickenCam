@@ -150,6 +150,8 @@ Do not connect the two ports to different power sources. It is not known if the 
 
 One device goes in the enclosed coop and one goes in the outdoor run. The project is in the design stage. The requirements, the recommendations and the open decisions are in [docs/Architecture+Design.md](docs/Architecture+Design.md).
 
+The project first finds the limits of this board. Other devices and a YouTube uploader are recorded in [docs/Alternatives.md](docs/Alternatives.md), but they are not active now.
+
 ## The product
 
 The owner bought a pack of three boards. The vendor is FORIOT, the model is `A42_FBBA0137-008US` and the Amazon ASIN is `B0GD2BZ9B1`. The listing names an ESP32-S3-WROOM N16R8 module, an OV3660 camera and two USB-C ports. Only one of the three boards was tested.
@@ -500,6 +502,7 @@ ChickenCam has the MIT license. Do not copy code from a project with an AGPL, GP
 | `tests/` | test programs that prove one idea each, see [Test programs](#test-programs) |
 | `scripts/cam-dev.sh` | build, upload, monitor and board check |
 | `docs/Architecture+Design.md` | requirements, recommendations and open decisions |
+| `docs/Alternatives.md` | alternative devices and the plan for a YouTube uploader, not active |
 | `docs/board-config.md` | identifiers, fields and labels of the ticket board |
 | `.github/workflows/tests.yml` | CI: script checks and firmware build |
 | `docs/datasheet/` | copies of the vendor datasheets, with source links and a [disclaimer](docs/datasheet/README-DISCLAIMER.md) |
