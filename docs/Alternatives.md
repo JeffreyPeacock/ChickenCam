@@ -1,6 +1,6 @@
 # Alternative devices and plans
 
-Status on 2026-12-31: not active. The project first finds the limits of three identical ESP32-S3-CAM boards, puts them into use and learns from them. This document keeps the alternatives for a later decision. Nothing here was built or tested, unless the text says so. The accepted design is in [Architecture+Design.md](Architecture+Design.md).
+Status on 2027-01-01: the owner selected the YouTube uploader (AD-20), but its work did not start. The other devices are not active. The project first finds the limits of three identical ESP32-S3-CAM boards, puts them into use and learns from them. This document keeps the alternatives for a later decision. Nothing here was built or tested, unless the text says so. The accepted design is in [Architecture+Design.md](Architecture+Design.md).
 
 ## Why alternatives exist
 
@@ -49,7 +49,7 @@ camera (any type) ---> uploader (computer or Pi) ---> YouTube ---> viewers
 - The uploader starts the connection to YouTube, so the home router needs no open port.
 - The uploader can be outside the camera network, if the firewall lets it connect to the image port of each camera.
 - The uploader is not part of the camera firmware and needs its own repository.
-- This plan would replace the VPS and the tunnel of [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20). That design stays accepted until the owner changes it.
+- The owner selected this plan on 2027-01-01. It replaces the VPS and the tunnel, see AD-20 in [Architecture+Design.md](Architecture+Design.md).
 
 ### Interface between camera and uploader
 
@@ -98,7 +98,6 @@ Compare the alternatives again if one of these is true after the boards are in u
 
 - The picture or the frame rate is not sufficient to watch the chickens.
 - The cameras do not see enough in the light that is available.
-- People outside the home must watch, and the VPS is too much work or cost.
 - Sound becomes a requirement.
 
 [h264]: https://components.espressif.com/components/espressif/esp_h264

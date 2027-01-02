@@ -28,42 +28,31 @@ The owner has three boards and plans to install all of them (2027-01-01). The lo
 
 There are two cameras with the same hardware. Each camera captures images all the time, measures the light, and serves one stream over WiFi. There is no motion detection now, see AD-17.
 
-The cameras are intended for an isolated network that contains only IoT devices. A gateway on the same network connects to each camera and serves the web page. All viewers see the same stream from the gateway. See AD-12 to AD-14.
+The cameras are intended for an isolated network that contains only IoT devices. A separate program, the uploader, reads the images of each camera and sends a live stream to YouTube. All viewers watch on YouTube. See AD-12, AD-13 and AD-20.
 
 ```text
 coop camera --- one MJPEG stream ---+
-                                    +--> gateway ---> web page, many viewers
+                                    +--> uploader ---> YouTube ---> viewers
 run camera  --- one MJPEG stream ---+
-|<-------------- isolated network --------------->|
+|<-- isolated network -->|
 ```
 
-A camera can also operate without the gateway. The browser then connects to the camera directly, and one viewer is possible at a time.
+A camera can also operate without the uploader. The browser then connects to the camera directly, and one viewer is possible at a time.
 
 ### Example deployment
 
-This is the deployment that the owner plans. It is an example. A person who uses this code can select a different one, for example a camera with no gateway and no internet access.
-
-```text
- home, IoT networks only                                 internet
-
- cameras ---> gateway (Raspberry Pi) ===tunnel===> VPS ---> viewers
-              web page, one stream                 public
-              from each camera                     address
-```
+This is the deployment that the owner plans. It is an example. A person who uses this code can select a different one, for example a camera with no uploader and no internet access.
 
 | Part | Task |
 |---|---|
-| `IoT` and `IoT-5G` networks | contain only IoT devices, which are a security risk. They have no access to the network of the laptops, tablets and desktops. |
-| Cameras | capture the images and serve one stream each. They have no port that is open to the internet. |
-| Gateway, a Raspberry Pi or a similar device | connects to the cameras, serves the web page and the stream |
-| Tunnel, WireGuard | connects the gateway to the VPS |
-| VPS, a rented server in the cloud | has the public address that viewers use |
+| `IoT` network | contains only IoT devices, which are a security risk. They have no access to the network of the laptops, tablets and desktops. |
+| Cameras | capture the images and serve one stream each. They have no contact with the internet. |
+| Uploader, a program on a Raspberry Pi or a computer | reads port 81 of each camera, makes H.264 video and starts the connection to YouTube |
+| YouTube | serves all viewers and controls who can watch |
 
-Each part has only the work and the access that it needs. Viewers see the address of the VPS, not the address of the home internet connection.
-
-- The camera has a 2.4 GHz radio only, so it must join `IoT` and cannot join `IoT-5G`. These are example names.
-- The gateway starts the tunnel, so the home router needs no open port.
-- The web page is visible from the internet, so it needs access control, see OD-8.
+- The camera has a 2.4 GHz radio only. `IoT` is an example name.
+- The uploader starts the connection, so the home router needs no open port.
+- The uploader can be outside the camera network, if the firewall lets it connect to port 81 of each camera. It does not need port 80.
 
 ### Threads
 
@@ -148,7 +137,7 @@ This test did not use the camera or WiFi. The firmware then ran with both of the
 - Register each new task on core 1 with `esp_task_wdt_add`. Each of its waits must be shorter than 10 s.
 - If the camera gives no frame five times in a row, about 20 s, the device restarts. It does not restart if the camera gave no frame since the start, because the control port must then report the fault.
 - The task of the camera driver needs a stack of 4096 bytes. With the default of 2048 bytes, the stack overflowed when the driver printed a warning about an incomplete image (`NO-SOI`), and the board restarted again and again.
-- Each send to a socket needs a time limit. If the gateway disappears, Stream must stop its wait and accept a new connection (AD-14).
+- Each send to a socket needs a time limit. If the uploader disappears, Stream must stop its wait and accept a new connection (AD-20).
 
 ## Decision log
 
@@ -167,12 +156,13 @@ This test did not use the camera or WiFi. The firmware then ran with both of the
 | AD-11 | One application for both cameras, with a role setting | accepted | [#7](https://github.com/JeffreyPeacock/ChickenCam/issues/7) |
 | AD-12 | MJPEG over HTTP as the stream method | accepted | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
 | AD-13 | The cameras are on an isolated network | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
-| AD-14 | One stream for each camera, and a gateway for all viewers | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
-| AD-15 | Internet access through a VPS and a tunnel | accepted | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
+| AD-14 | One stream for each camera, and a gateway for all viewers | replaced by AD-20 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| AD-15 | Internet access through a VPS and a tunnel | replaced by AD-20 | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
 | AD-16 | A PIR sensor for motion detection in the coop, possible later in place of AD-07 | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 | AD-17 | Live stream all the time, no motion detection | accepted | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 | AD-18 | Indoor USB-A chargers, with protection added at the installation | accepted | [#21](https://github.com/JeffreyPeacock/ChickenCam/issues/21) |
 | AD-19 | Port 80 for the page, control and status, port 81 for the images | accepted | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
+| AD-20 | A separate program sends the live stream to YouTube | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 
 ### AD-01: C and C++ for all application code
 
@@ -328,7 +318,7 @@ Status: accepted, 2026-12-29
 
 Decision: Each camera opens a TCP port and waits for a client. The stream is one HTTP response that does not end, with one JPEG image after another.
 
-Reason: A browser and most video applications can read it, and the sensor makes the JPEG images. The same stream serves the gateway, a browser or a recorder.
+Reason: A browser and most video applications can read it, and the sensor makes the JPEG images. The same stream serves the uploader, a browser or a recorder.
 
 Other methods that were examined:
 
@@ -348,7 +338,7 @@ Do not write addresses, network names or firewall rules in this repository.
 
 ### AD-14: One stream for each camera, and a gateway
 
-Status: accepted, 2026-12-28
+Status: replaced by AD-20, 2027-01-01. Accepted on 2026-12-28.
 
 Decision: Each camera serves one stream client. A gateway on the isolated network connects to the cameras, serves the web page and gives all viewers the same stream. The gateway is a Raspberry Pi 4 or a similar device.
 
@@ -363,7 +353,7 @@ Reason: Each viewer that connects to a camera adds its own traffic, about 4.7 Mb
 
 ### AD-15: Internet access through a VPS and a tunnel
 
-Status: accepted, 2026-12-28
+Status: replaced by AD-20, 2027-01-01. Accepted on 2026-12-28.
 
 Decision: Viewers on the internet connect to a VPS. A WireGuard tunnel connects the VPS to the gateway.
 
@@ -399,7 +389,7 @@ The data comes from seller and datasheet copies and from user reports. No sensor
 
 Status: accepted, 2027-01-01
 
-Decision: Each camera captures all the time and sends the stream when a viewer or the gateway connects. Motion does not start or stop the stream.
+Decision: Each camera captures all the time and sends the stream when a viewer or the uploader connects. Motion does not start or stop the stream.
 
 Reason: The owner expects to use only live streaming. Chickens move for most of the day, so motion detection saves little by day.
 
@@ -428,7 +418,22 @@ Decision: Port 80 serves the page for a browser, the control commands and the st
 Reason: With port 80, a browser needs only the address. AD-05 gives the reason for two ports.
 
 - The camera has no password and no encryption. Each device on its network can see the images and change the settings. The isolated network (AD-13) is the protection.
-- The gateway must not forward port 80 of a camera to the internet. It serves its own page and only the images (AD-14, AD-15).
+- Port 80 of a camera must not be available from the internet. The uploader (AD-20) needs only port 81.
+
+### AD-20: Live stream through YouTube
+
+Status: accepted, 2027-01-01. It replaces AD-14 and AD-15.
+
+Decision: A separate program, the uploader, reads the images of each camera and sends them to YouTube as a live stream. Viewers watch on YouTube.
+
+Reason: YouTube serves all viewers, so the home connection sends each stream one time only. No VPS, no tunnel and no open port at home are necessary.
+
+- The uploader is not part of the camera firmware. It reads any video address that FFmpeg can open, so it can also serve other cameras.
+- Each camera continues to serve one stream client and to refuse a second one. The uploader is that client. While it operates, a browser cannot show the stream of the camera directly.
+- The camera sends JPEG images. YouTube needs H.264 video and a sound track, so the uploader converts the images and adds sound, which can be silence.
+- The camera must detect an uploader that disappears and release the connection. This works now.
+- Security: the images are as private as the setting of the YouTube stream (public, unlisted or private). The stream key is a secret.
+- [Alternatives.md](Alternatives.md) has the facts about YouTube and the existing software.
 
 ## Open decisions
 
@@ -439,9 +444,9 @@ Reason: With port 80, a browser needs only the address. AD-05 gives the reason f
 | OD-3 | Closed on 2026-12-28 by AD-10. The question was: is there mains power at the coop and at the run? | none | none |
 | OD-4 | Is the WiFi signal sufficient at both locations? Measure it there. | image size and frame rate | [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3) |
 | OD-5 | Does motion detection run on the camera or on the gateway? | AD-07, WiFi traffic. On hold, see AD-17 | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
-| OD-6 | Does the gateway use existing software or our own program? | AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
-| OD-7 | How does a camera report an event, such as a PIR detection, to the gateway? | AD-08, AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
-| OD-8 | Who can view the web page from the internet, and how do they sign in? | AD-15 | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
-| OD-9 | Is the stream copied for the viewers on the gateway or on the VPS? | AD-15, upload traffic | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
+| OD-6 | Does the uploader use existing software, such as FFmpeg or go2rtc, or our own program? On which computer does it run? | AD-20 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| OD-7 | How does a camera report an event, such as a PIR detection, to other programs? | AD-08 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
+| OD-8 | Who can watch: is the YouTube stream public, unlisted or private? | AD-20 | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
+| OD-9 | Closed on 2027-01-01 by AD-20. The question was: is the stream copied for the viewers on the gateway or on the VPS? | none | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
 | OD-10 | Which protocol does the control port use? Recommended: HTTP for the settings, and one WebSocket connection for commands and events. | AD-05, OD-7 | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
 | OD-11 | Does a camera record to an SD card as backup storage, and when? | AD-14, frame rate | [#17](https://github.com/JeffreyPeacock/ChickenCam/issues/17) |
