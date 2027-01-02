@@ -409,7 +409,7 @@ int usage() {
   std::cerr << "Usage: camclient [options] HOST COMMAND\n\n"
                "  status              show the state of the camera\n"
                "  set NAME=VALUE...   change settings: size, quality, brightness,\n"
-               "                      mirror, flip, night\n"
+               "                      mirror, flip, night, lamp\n"
                "  defaults            set all settings to their start values\n"
                "  restart             restart the camera\n"
                "  stream              read the images and measure the data rate\n"

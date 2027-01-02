@@ -217,6 +217,7 @@ curl -X POST 'http://ADDRESS/set?size=640x480&quality=20'
 | `quality` | 8 to 63 | JPEG quality, 12 at the start. A lower number is a better image and a larger frame. The page calls it "Compression". |
 | `brightness` | -2 to 2 | brightness |
 | `mirror`, `flip` | 0 or 1 | exchanges left and right, or top and bottom |
+| `lamp` | 0 to 100 | white light from the color LED of the board, in percent. 0 at the start. |
 | `night` | 0 or 1 | permits the longest exposure and the highest gain of the sensor in the dark. The frame rate decreases and the image has more noise. |
 
 - The image port serves one client. A second client gets the HTTP error 503.

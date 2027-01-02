@@ -57,6 +57,18 @@ int setNight(sensor_t *sensor, int on) {
   return sensor->set_aec2(sensor, on);
 }
 
+// The color LED of the board gives white light. It keeps its color after a
+// restart, so the start value must be written too.
+constexpr int LAMP_PIN = 48;
+int lampPercent = 0;
+
+int setLamp(sensor_t *, int percent) {
+  const uint8_t level = percent * 255 / 100;
+  neopixelWrite(LAMP_PIN, level, level, level);
+  lampPercent = percent;
+  return 0;
+}
+
 const Setting SETTINGS[] = {
     // A lower number is a better image and a larger frame.
     {"quality", 8, 63, 12,
@@ -73,6 +85,8 @@ const Setting SETTINGS[] = {
      [](const sensor_t *s) -> int { return s->status.vflip; }},
     {"night", 0, 1, 0, setNight,
      [](const sensor_t *s) -> int { return s->status.aec2; }},
+    {"lamp", 0, 100, 0, setLamp,
+     [](const sensor_t *) -> int { return lampPercent; }},
 };
 
 void sizeName(framesize_t size, char *out, size_t length) {

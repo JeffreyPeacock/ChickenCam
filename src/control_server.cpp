@@ -44,6 +44,7 @@ td+td{text-align:right}</style></head>
 <label><input type="checkbox" name="mirror">Mirror</label>
 <label><input type="checkbox" name="flip">Flip</label>
 <label><input type="checkbox" name="night">Night mode</label>
+<label>Lamp <input type="range" name="lamp" min="0" max="100" step="5"><output></output>%</label>
 </div><div id="error"></div><div id="details"></div>
 <div id="actions"><button id="defaults">Default values</button><button id="restart">Restart</button></div><script>
 const get = (id) => document.getElementById(id);
