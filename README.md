@@ -41,8 +41,22 @@ These values were read from the board on 2026-12-28 with esptool 5.3.1, the boot
 | Flash encryption | disabled | esptool |
 | eFuse key blocks | all six empty | esptool |
 | Camera | OV3660, 3 megapixels | diagnostic firmware |
+| Board | GOOUUU ESP32-S3-CAM, V1.5 | label on the board |
+| Radio module | GOOUUU ESP32-S3-N16R8, with a printed antenna and a socket for an external antenna | label on the module |
 
 An eFuse is permanent memory in the chip that can be written one time. The PSRAM size comes from there, so it shows what the chip contains. The PSRAM test is in [Test results](#test-results).
+
+### Facts from a schematic
+
+The project [zhuhai-esp/ESP32-S3-Goouuu-Cam](https://github.com/zhuhai-esp/ESP32-S3-Goouuu-Cam) contains a schematic of the GOOUUU ESP32-S3-CAM from 2024. It agrees with the tests of this board for the camera pins, the CH340, the RGB LED and the pull-ups on GPIO38 to GPIO40. It does not show a version, so V1.5 can be different. The schematic gives these facts:
+
+- The circuit board is 62.7 mm by 28.0 mm. The antenna end of the module extends past it by about 5 mm.
+- One LED connects directly to 3.3 V. It is always on, and software cannot turn it off.
+- The `5V` pin is an output. A diode blocks current from this pin to the board. A user on [the Arduino forum](https://forum.arduino.cc/t/chinese-esp32-s3-cam/1318290) could not supply the board through it.
+- Each USB-C port has the resistors that a USB-C charger looks for.
+- The camera clock has no series resistor, and it also goes to a header pin.
+
+It is not known how to select the external antenna. The schematic does not show the parts inside the module. R6 and R7 on the schematic belong to the serial port, not to the antenna.
 
 ## How the board was identified
 
@@ -144,7 +158,7 @@ The board has two ports because each one does a task that the other cannot do.
 
 The serial port stays available when the firmware crashes, because the CH340 does not depend on the ESP32-S3. ChickenCam needs only this port. All tests used it. The description of the native port comes from the chip datasheet and the product listing.
 
-Do not connect the two ports to different power sources. It is not known if the board isolates them from each other.
+Do not connect the two ports to different power sources. In the schematic, the 5 V lines of the two ports connect directly to each other.
 
 ## Planned use
 
@@ -448,24 +462,49 @@ The first firmware used the compiled Arduino libraries, and its stream often sto
 | Value | Arduino libraries | This firmware |
 |---|---|---|
 | TCP send buffer | 5760 bytes | 65534 bytes |
-| First wait before a lost packet is sent again | 3 s | 1.5 s |
+| First wait before a lost packet is sent again | 3 s | 0.3 s, and 1.5 s in the test below |
 | 1024x768 stream over the same network | 8.2 to 9.9 frames/s, pauses to 1.6 s | 17.9 to 18.3 frames/s, pauses to 0.16 s |
 
 The application therefore builds the ESP-IDF libraries from source, with the values in `config/sdkconfig.defaults`. Espressif uses the same buffer size in its [streaming examples](https://github.com/espressif/esp-adf/blob/master/adf_examples/protocols/rtsp_cli/sdkconfig.defaults).
 
 ### The camera clock disturbs WiFi
 
-The camera needs a clock signal from the chip. At 20 MHz, the usual value, this clock disturbs the WiFi radio of this board. A temporary firmware changed the clock during one session and sent 1024x768 images, or data of the same kind without the camera:
+The camera needs a clock signal from the chip, on GPIO15. This clock disturbs the WiFi radio of this board, and the stream then becomes slow or stops. Three values of the firmware prevent it:
 
-| Camera clock | Images, two runs | Data without the camera, two runs |
+| Value | Usual | This firmware |
 |---|---|---|
-| 20 MHz | 6.3 and 0.6 frames/s | 1.2 and 1.2 frames/s |
-| 16 MHz | 17.0 and 21.2 frames/s | not measured |
-| 10 MHz | 14.1 and 14.0 frames/s | 15.8 and 15.5 frames/s |
+| Camera clock | 20 MHz | 16 MHz |
+| Output strength of the clock pin | 2 (of 0 to 3) | 0, the weakest |
+| Clock multiplier in the sensor at 16 MHz | 17.8 frames/s | about 26 frames/s |
 
-The firmware therefore uses 16 MHz. The camera itself is then slower than in [Camera frame rates](#camera-frame-rates), which used 20 MHz. Other users reported the same interference on [the ESP32 forum](https://esp32.com/viewtopic.php?p=17021) and a better frame rate with a lower clock on [an OV3660 board](https://community.home-assistant.io/t/psa-improve-esphome-fps-with-clock-rate-why/959440).
+A test firmware changed these values on 2027-01-02, at 1024x768 and with a signal of about -48 dBm. Each block was 45 s, and the settings alternated. The first two rows used the previous multiplier:
+
+| Setting | First wait for a lost packet | Frames received | Pauses over 0.3 s for each minute | Longest pause |
+|---|---|---|---|---|
+| Usual pin output | 1.5 s | 90 % of 17.8 frames/s | 4.4 | 4.29 s |
+| Weakest pin output | 0.3 s | 99 % of 17.8 frames/s | 1.2 | 0.84 s |
+| Weakest pin output | 0.3 s | 100 % of 26.5 frames/s | 0 | 0.22 s |
+| Weakest pin output | 0.3 s | 100 % of 29.8 frames/s | 0.2 | 0.31 s |
+
+The blocks of the last two rows ran later than the others, and the radio conditions change with time. No image of these blocks was damaged. With a sensor clock for 34 frames per second, 5 of 38 images were damaged, so 30 is the maximum. The compression value has little effect on the frame rate, because the sensor makes the JPEG images.
+
+The sizes with this firmware, 5 s for each one:
+
+| Image size | Frames per second | Data rate |
+|---|---|---|
+| 640x480 | 25.9 | 2.3 Mbit/s |
+| 1024x768 | 25.6 | 4.9 Mbit/s |
+| 1280x720 | 15.5 | 3.5 Mbit/s |
+| 1600x1200 | 12.1 | 5.2 Mbit/s |
+| 2048x1536 | 8.9 | 6.0 Mbit/s |
+
+The newer camera driver of Espressif, `esp_video`, was not better. Its stream had pauses up to 3.03 s at 640x480.
+
+Other users reported the same interference: issues [60](https://github.com/espressif/esp32-camera/issues/60), [662](https://github.com/espressif/esp32-camera/issues/662), [687](https://github.com/espressif/esp32-camera/issues/687) and [869](https://github.com/espressif/esp32-camera/issues/869) of the camera driver, and [the ESP32 forum](https://esp32.com/viewtopic.php?p=17021).
 
 The camera must start at 20 MHz and change to 16 MHz after that. If it starts at 16 MHz, the driver selects an experimental transfer mode, and no frame arrives. The driver project describes [that mode](https://github.com/espressif/esp32-camera/issues/574) and [a fault with the OV3660 in it](https://github.com/espressif/esp32-camera/issues/853), which driver version 2.1.9 corrects. The installed driver is older.
+
+In 1 of 25 starts, the camera did not accept its settings and sent no images. The cause is not known. The firmware now tries the settings up to five times and prints the reason on the serial port.
 
 `sdcard` needs a FAT32 card in the slot and 64 MB of free space. It does not format the card. It writes one file, `cctest.bin`, and deletes it.
 
@@ -482,6 +521,9 @@ Look here before you solve a problem with the camera, WiFi or motion detection a
 | [easytarget/esp32-cam-webserver](https://github.com/easytarget/esp32-cam-webserver) | LGPL-2.1 | web page and camera settings |
 | [rzeldent/esp32cam-rtsp](https://github.com/rzeldent/esp32cam-rtsp) | GPL-3.0 | RTSP stream and configuration page |
 | [arkhipenko/esp32-cam-mjpeg-multiclient](https://github.com/arkhipenko/esp32-cam-mjpeg-multiclient) | BSD-3-Clause | one MJPEG stream for several clients, with FreeRTOS tasks |
+| [profharris/GOOUUU_ESP32-S3-CAM](https://github.com/profharris/GOOUUU_ESP32-S3-CAM) | MIT | pin map and description of the same board |
+| [zhuhai-esp/ESP32-S3-Goouuu-Cam](https://github.com/zhuhai-esp/ESP32-S3-Goouuu-Cam) | none, do not copy | schematic and pin picture of the same board |
+| [ManuelRandazzo/ESP32-S3_N16R8_DevKitC_GOOUUU](https://github.com/ManuelRandazzo/ESP32-S3_N16R8_DevKitC_GOOUUU) | CC-BY-SA-4.0 | board with a similar radio module and no camera: photo, 3D model and KiCad files |
 | [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | MIT | candidate for the YouTube uploader |
 | [bluenviron/mediamtx](https://github.com/bluenviron/mediamtx) | MIT | candidate for the YouTube uploader |
 

@@ -1,6 +1,7 @@
 #include "cam.h"
 
 #include <Arduino.h>
+#include <driver/gpio.h>
 #include <esp_camera.h>
 
 #include "board_pins.h"
@@ -11,9 +12,22 @@ namespace {
 constexpr framesize_t SIZES[] = {FRAMESIZE_QVGA, FRAMESIZE_VGA,  FRAMESIZE_XGA,
                                  FRAMESIZE_HD,   FRAMESIZE_UXGA, FRAMESIZE_QXGA};
 
-// A camera clock of 20 MHz disturbs the WiFi radio of this board, and the
-// stream becomes slow or stops. 16 MHz does not.
+// The camera clock disturbs the WiFi radio of this board, and the stream
+// becomes slow or stops. 20 MHz is the worst value. 16 MHz with the weakest
+// output of the pin gives a steady stream. README.md has the measurements.
 constexpr int CLOCK_MHZ = 16;
+constexpr gpio_drive_cap_t CLOCK_DRIVE = GPIO_DRIVE_CAP_0;
+
+// The sensor makes its internal clock from CLOCK_MHZ. The driver selects a low
+// value at 16 MHz, which gives 17.8 frames per second. These values give 26.5
+// at 1024x768. 30 also works, and more than 30 gives damaged images.
+bool setSensorClock(sensor_t *sensor) {
+  constexpr int MULTIPLIER = 18;
+  constexpr int INPUT_DIVIDER = 1;  // code 1 divides by 1.5
+  constexpr int PIXEL_DIVIDER = 10;
+  return sensor->set_pll(sensor, 0, MULTIPLIER, 1, 0, INPUT_DIVIDER, 0, 1,
+                         PIXEL_DIVIDER) == 0;
+}
 
 // Two tasks use the control connection to the sensor. One access has more than
 // one step, so it needs a lock.
@@ -98,11 +112,29 @@ const char *setSize(sensor_t *sensor, const char *value, bool apply) {
     char name[16];
     sizeName(size, name, sizeof(name));
     if (strcmp(name, value) != 0) continue;
-    if (apply && sensor->set_framesize(sensor, size) != 0) return "sensor error";
+    if (!apply) return nullptr;
+    if (sensor->set_framesize(sensor, size) != 0) return "sensor error";
+    // The line above also sets the clock of the driver. The largest size was
+    // not tested with a faster clock.
+    if (size != FRAMESIZE_QXGA && !setSensorClock(sensor)) return "sensor error";
     return nullptr;
   }
   return "size is one of 320x240, 640x480, 1024x768, 1280x720, 1600x1200, "
          "2048x1536";
+}
+
+// Returns nullptr, or the reason of the failure.
+const char *setClock() {
+  sensor_t *sensor = esp_camera_sensor_get();
+  if (sensor == nullptr) return "no sensor";
+  if (sensor->set_xclk(sensor, LEDC_TIMER_0, CLOCK_MHZ) != 0) {
+    return "cannot change the clock";
+  }
+  if (gpio_set_drive_capability(static_cast<gpio_num_t>(CAM_PIN_XCLK),
+                                CLOCK_DRIVE) != ESP_OK) {
+    return "cannot change the output of the clock pin";
+  }
+  return nullptr;
 }
 
 }  // namespace
@@ -147,13 +179,18 @@ bool camStart() {
     Serial.printf("camera: FAIL, 0x%x (%s)\n", err, esp_err_to_name(err));
     return false;
   }
-  sensor_t *sensor = esp_camera_sensor_get();
-  if (sensor == nullptr ||
-      sensor->set_xclk(sensor, LEDC_TIMER_0, CLOCK_MHZ) != 0) {
-    Serial.println("camera: FAIL, cannot change the clock");
-    return false;
+  // In 1 of 25 starts, the camera did not accept its settings. Try again,
+  // because nobody is at the coop to restart the board.
+  const char *reason = nullptr;
+  for (int attempt = 1; attempt <= 5; ++attempt) {
+    reason = setClock();
+    if (reason == nullptr) reason = camSetDefaults();
+    if (reason == nullptr) return true;
+    Serial.printf("camera: attempt %d, %s\n", attempt, reason);
+    delay(200);
   }
-  return camSetDefaults() == nullptr;
+  Serial.println("camera: FAIL, the settings are not accepted");
+  return false;
 }
 
 const char *camSetDefaults() {

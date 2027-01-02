@@ -30,7 +30,10 @@ CONFIG_HTTPD_WS_SUPPORT=y
 # 5760 bytes and wait 3 s before they send a lost packet again, so the image
 # stopped after each loss. Espressif uses 65534 in its own streaming examples.
 CONFIG_LWIP_TCP_SND_BUF_DEFAULT=65534
-CONFIG_LWIP_TCP_RTO_TIME=1500
+# The shortest wait is 3 timer steps of 2 intervals. The default interval of
+# 250 ms gives 1.5 s, and 50 ms gives 0.3 s.
+CONFIG_LWIP_TCP_TMR_INTERVAL=50
+CONFIG_LWIP_TCP_RTO_TIME=500
 CONFIG_LWIP_TCP_SACK_OUT=y
 CONFIG_ESP32_WIFI_TX_BA_WIN=32
 CONFIG_ESP32_WIFI_RX_BA_WIN=16

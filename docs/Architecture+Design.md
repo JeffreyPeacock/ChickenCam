@@ -129,7 +129,7 @@ The number of frame buffers must be one more than the number of frames that the 
 | A queue transfer takes 1.6 µs. | The cost of four separate tasks is small. |
 | Two cores without a lock lost about half of the counts. | Rules 2, 5 and 6 above are necessary. |
 
-This test did not use the camera or WiFi. The firmware then ran with both of them on 2027-01-01, at 1024x768: 17.7 frames per second at the viewer and no damaged frame in 40 s. A viewer that read two frames per second did not delay the capture, which stayed at 17.8 frames per second.
+This test did not use the camera or WiFi. The firmware then ran with both of them on 2027-01-01, at 1024x768: 17.7 frames per second at the viewer and no damaged frame in 40 s. A viewer that read two frames per second did not delay the capture, which stayed at 17.8 frames per second. Since 2027-01-02 the camera gives about 26 frames per second. The README has the radio measurements.
 
 #### Protection against a stop
 
@@ -271,7 +271,7 @@ Status: proposed, 2026-12-28
 
 Decision: Use 1024x768 for live video and 2048x1536 for still images. Do not use 800x600.
 
-Reason: 1024x768 has the same frame rate as smaller sizes, 27.8 frames per second. 800x600 gave slow, oversized frames in tests.
+Reason: 1024x768 has the same frame rate as 640x480, about 26 frames per second. 800x600 gave slow, oversized frames in tests.
 
 An `esp32-camera` report describes incomplete images at 2048x1536 in dark scenes. A low-light test on this board can change this decision.
 
@@ -289,9 +289,9 @@ The serial port supplied the board in all tests. The native port was not tested 
 
 Battery findings, if this decision changes:
 
-- The board probably has no LiPo charging circuit. The copied product listing and the pages of two similar boards do not mention a battery, a battery connector or charging. No schematic for this board was found. An inspection of the board for a battery connector or a charger chip (for example `TP4054`, `TP4056` or `IP5306`) will settle it.
+- The board probably has no LiPo charging circuit. The copied product listing and the pages of two similar boards do not mention a battery, a battery connector or charging. A schematic of this board type, found on 2027-01-02, shows no charging circuit. The version of this board can be different. An inspection of the board for a battery connector or a charger chip (for example `TP4054`, `TP4056` or `IP5306`) will settle it.
 - Do not connect a LiPo cell to the `3V3` pin. A full cell is 4.2 V, and the module permits 3.6 V maximum.
-- Do not connect a bare cell to the `5V` pin. Its 3.0 to 4.2 V can be too low for the regulator, and a USB cable that is connected at the same time can put 5 V on the cell.
+- Do not connect a supply or a cell to the `5V` pin. In the schematic this pin is an output, and a USB cable can put 5 V on the cell.
 - Use a separate charger board with cell protection and a 5 V output, connected to the USB-C port.
 
 ### AD-11: One application for both cameras

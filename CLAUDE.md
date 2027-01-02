@@ -33,8 +33,8 @@ Read from the board on 2026-12-28. `README.md` has the full table and the method
 - The camera is an OV3660, PID `0x3660`, and the pin map in `include/board_pins.h` is correct.
 - The PSRAM works: 0 errors in 8,257,524 bytes.
 - The RGB LED is on GPIO48 and its color order is RGB. `neopixelWrite` sends GRB, so exchange the red and green arguments.
-- The camera clock is 16 MHz, because 20 MHz disturbs WiFi on this board. The camera must start at 20 MHz and then change, because a start at 16 MHz selects a driver mode that gives no frames.
-- Do not use 800x600 JPEG. It gives slow, oversized frames. 640x480 and 1024x768 are stable at 27.8 frames per second.
+- The camera clock is 16 MHz with the weakest output of its pin (`GPIO_DRIVE_CAP_0`), because the clock disturbs WiFi on this board. Do not change one of the two without a stream test. `setSensorClock()` sets about 26 frames per second. More than 30 damages images. The camera must start at 20 MHz and then change, because a start at 16 MHz selects a driver mode that gives no frames.
+- Do not use 800x600 JPEG. It gives slow, oversized frames. 640x480 and 1024x768 are stable at about 26 frames per second.
 
 ## Design stage
 
