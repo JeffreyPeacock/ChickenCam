@@ -17,6 +17,8 @@ This document records the requirements, the architecture and each design decisio
 | Coop camera | in the enclosed coop | always needs a lamp |
 | Run camera | in the outdoor run | sun and shade by day, no chickens there at night |
 
+The owner has three boards and plans to install all of them (2027-01-01). The location of the third board is not decided. The first goal is a prototype that operates locally. The installation comes after that.
+
 1. The firmware must detect low light and scale the image capture to match it.
 2. Wanted: the coop camera does not stream all the time. It detects motion with the camera, then starts the stream.
 3. Wanted: the run camera detects predators that enter the run or try to enter it.
@@ -285,6 +287,8 @@ Status: accepted, 2026-12-28
 Decision: Assume that each device has constant power. Supply 5 V through the USB-C serial port. The design has no battery and no sleep mode to save power.
 
 Reason: The owner stated that the design can assume constant power. The camera must stay on for motion detection, see AD-07.
+
+Mains power is available at the coop and at the run. The choice of the power supplies is in [#21](https://github.com/JeffreyPeacock/ChickenCam/issues/21).
 
 The serial port supplied the board in all tests. The native port was not tested as a power input. Do not connect the two ports to different power sources.
 
