@@ -448,7 +448,7 @@ The first firmware used the compiled Arduino libraries, and its stream often sto
 | First wait before a lost packet is sent again | 3 s | 1.5 s |
 | 1024x768 stream over the same network | 8.2 to 9.9 frames/s, pauses to 1.6 s | 17.9 to 18.3 frames/s, pauses to 0.16 s |
 
-The application therefore builds the ESP-IDF libraries from source, with the values in `sdkconfig.defaults`. Espressif uses the same buffer size in its [streaming examples](https://github.com/espressif/esp-adf/blob/master/adf_examples/protocols/rtsp_cli/sdkconfig.defaults).
+The application therefore builds the ESP-IDF libraries from source, with the values in `config/sdkconfig.defaults`. Espressif uses the same buffer size in its [streaming examples](https://github.com/espressif/esp-adf/blob/master/adf_examples/protocols/rtsp_cli/sdkconfig.defaults).
 
 ### The camera clock disturbs WiFi
 
@@ -489,8 +489,9 @@ ChickenCam has the MIT license. Do not copy code from a project with an AGPL, GP
 | Path | Contents |
 |---|---|
 | `platformio.ini` | build configuration: 16 MB flash, octal PSRAM, two application partitions |
-| `sdkconfig.defaults` | ESP-IDF configuration of the application, with the network values |
-| `partitions.csv` | flash layout |
+| `config/sdkconfig.defaults` | ESP-IDF configuration of the application, with the network values |
+| `config/partitions.csv` | flash layout |
+| `CMakeLists.txt`, `dependencies.lock` | files that the ESP-IDF build needs in the project root |
 | `src/idf_component.yml` | version of the camera driver |
 | `include/board_pins.h` | camera pin map |
 | `src/main.cpp` | start of the ChickenCam firmware |

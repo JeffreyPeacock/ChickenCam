@@ -71,7 +71,7 @@ make -C client test                            # client, simulated camera
 
 - `./scripts/cam-dev.sh test <name>` runs `tests/<name>.cpp` on the board and replaces its firmware. Each test program needs an `[env:test-<name>]` section in `platformio.ini`.
 - Never report a hardware result that you did not observe. If the board was not attached, say that the check did not run.
-- The application environment builds ESP-IDF from source (`framework = arduino, espidf`) with `sdkconfig.defaults`. Do not go back to the compiled Arduino libraries: their TCP send buffer of 5760 bytes and retransmission time of 3 s stop the stream. The test programs still use these libraries. The camera driver version is in `src/idf_component.yml`.
+- The application environment builds ESP-IDF from source (`framework = arduino, espidf`) with `config/sdkconfig.defaults`. Do not go back to the compiled Arduino libraries: their TCP send buffer of 5760 bytes and retransmission time of 3 s stop the stream. The test programs still use these libraries. The camera driver version is in `src/idf_component.yml`.
 - `pio` is on `PATH`, outside a virtual environment. The scripts get esptool from PlatformIO, so this project has no `.python-version`.
 - The platform is pinned to `espressif32@7.0.1` (Arduino core 2.0.17). That core includes `esp32-camera` and `esp_http_server`, so the test programs need no external library for them.
 - A utility that prints JSON to the terminal must format it: one value on each line, with an indent of two spaces. This applies to each program and script in this repository. JSON between programs, such as the answer of the control port, stays compact.

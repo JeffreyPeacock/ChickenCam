@@ -46,12 +46,12 @@ cmd_check() {
     [[ ${FAILURES} -eq 0 ]] || exit 1
 }
 
-# ESP-IDF ignores a change of sdkconfig.defaults while the file that it made
-# from it exists.
+# ESP-IDF ignores a change of the configuration while the file that it made from
+# it exists.
 use_new_configuration() {
-    local made="sdkconfig.${MAIN_ENV}"
-    if [[ -e ${made} && sdkconfig.defaults -nt ${made} ]]; then
-        info "sdkconfig.defaults is newer, so ${made} is made again"
+    local made=".pio/sdkconfig.${MAIN_ENV}" source='config/sdkconfig.defaults'
+    if [[ -e ${made} && ${source} -nt ${made} ]]; then
+        info "${source} is newer, so ${made} is made again"
         rm -- "${made}"
     fi
 }

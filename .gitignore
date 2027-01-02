@@ -1,9 +1,7 @@
 # PlatformIO build output. Toolchains live in ~/.platformio.
 .pio/
 
-# Made by the ESP-IDF build.
-sdkconfig.esp32-s3-cam
-sdkconfig.esp32-s3-cam.old
+# Made by the ESP-IDF build. It must be in the project root.
 managed_components/
 
 # JetBrains project state and per-machine MCP configuration.
