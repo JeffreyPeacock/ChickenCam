@@ -18,7 +18,7 @@ std::atomic<bool> restart{false};
 
 // A browser shows the last image when a stream stops, with no message. This
 // page asks for the status and opens the stream again. Its menu sends the same
-// commands as /set and /restart.
+// commands as /set, /defaults and /restart.
 const char PAGE[] = R"HTML(<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>ChickenCam</title>
 <meta name="viewport" content="width=device-width">
@@ -27,8 +27,14 @@ img{max-width:100%;max-height:80vh}
 #menu{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;align-items:center;padding:8px}
 label{display:flex;gap:6px;align-items:center}
 select,button{font:inherit;padding:4px 10px}
+#actions{padding:8px 8px 24px}
+#actions button{margin:0 10px}
 #error{color:#f88}
-pre{display:inline-block;text-align:left;margin:0 8px}</style></head>
+#details{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:center;align-items:flex-start;padding:8px}
+table{border-collapse:collapse;text-align:left;font-size:14px}
+caption{font-weight:bold;padding:4px}
+td{border-top:1px solid #444;padding:3px 10px}
+td+td{text-align:right}</style></head>
 <body><img id="image" alt="camera image"><div id="text">connecting</div>
 <div id="menu">
 <label>Size <select name="size"><option>320x240<option>640x480<option>1024x768
@@ -38,8 +44,8 @@ pre{display:inline-block;text-align:left;margin:0 8px}</style></head>
 <label><input type="checkbox" name="mirror">Mirror</label>
 <label><input type="checkbox" name="flip">Flip</label>
 <label><input type="checkbox" name="night">Night mode</label>
-<button id="status">Status</button><button id="restart">Restart</button>
-</div><div id="error"></div><pre id="details" hidden></pre><script>
+</div><div id="error"></div><div id="details"></div>
+<div id="actions"><button id="defaults">Default values</button><button id="restart">Restart</button></div><script>
 const get = (id) => document.getElementById(id);
 const image = get("image");
 const text = get("text");
@@ -77,6 +83,49 @@ async function send(path) {
     sending--;
   }
 }
+const RESET_REASONS = {1: "power on", 3: "restart command", 4: "program error",
+                       5: "watchdog", 6: "watchdog", 7: "watchdog", 9: "low voltage"};
+function duration(seconds) {
+  const two = (n) => String(Math.floor(n)).padStart(2, "0");
+  return `${Math.floor(seconds / 3600)}:${two(seconds / 60 % 60)}:${two(seconds % 60)}`;
+}
+function table(title, rows) {
+  const element = document.createElement("table");
+  element.createCaption().textContent = title;
+  for (const [name, value] of rows) {
+    const row = element.insertRow();
+    row.insertCell().textContent = name;
+    row.insertCell().textContent = value;
+  }
+  return element;
+}
+function showStatus(s) {
+  const kb = (bytes) => `${Math.round(bytes / 1024)} KB`;
+  get("details").replaceChildren(
+    table("Device", [
+      ["Time since start", duration(s.uptime_s)],
+      ["Cause of last start", RESET_REASONS[s.reset_reason] || `code ${s.reset_reason}`],
+      ["Chip temperature", `${s.chip_temperature_c} °C`],
+      ["WiFi signal", `${s.wifi_rssi} dBm`],
+      ["WiFi channel", s.wifi_channel],
+      ["Free memory", kb(s.free_heap)],
+      ["Free image memory", kb(s.free_psram)]]),
+    table("Camera", [
+      ["Frames per second", s.capture.fps],
+      ["Frames", s.capture.frames],
+      ["Discarded, viewer too slow", s.capture.discarded],
+      ["Errors", s.capture.errors]]),
+    table("Stream", [
+      ["Viewer", s.stream.active ? "connected" : "none"],
+      ["Frames per second", s.stream.fps],
+      ["Frames sent", s.stream.frames],
+      ["Data sent", `${(s.stream.kilobytes / 1024).toFixed(1)} MB`]]),
+    table("Light", s.light.valid ? [
+      ["Exposure", `${s.light.exposure_rows} rows`],
+      ["One frame", `${s.light.frame_rows} rows`],
+      ["Gain", s.light.gain]] : [["Measurement", "failed"]]),
+    table("Free stack", Object.entries(s.free_stack).map(([name, n]) => [name, `${n} bytes`])));
+}
 for (const input of inputs) {
   input.oninput = () => { number(input); input.moving = true; };
   input.onchange = async () => {
@@ -86,7 +135,10 @@ for (const input of inputs) {
     if (camera.size) show(camera);
   };
 }
-get("status").onclick = () => { get("details").hidden = !get("details").hidden; };
+get("defaults").onclick = async () => {
+  const camera = await send("/defaults");
+  if (camera.size) show(camera);
+};
 get("restart").onclick = () => {
   if (confirm("Restart the camera? All settings return to the start values.")) send("/restart");
 };
@@ -95,7 +147,7 @@ async function check() {
     const answer = await fetch("/status", {signal: AbortSignal.timeout(4000)});
     const status = await answer.json();
     const {camera, stream, wifi_rssi} = status;
-    get("details").textContent = JSON.stringify(status, null, 2);
+    showStatus(status);
     // Do not move a control that the user holds.
     if (camera && !sending && ![...inputs].some((input) => input.moving)) show(camera);
     if (refused && stream.active) {
@@ -205,6 +257,14 @@ esp_err_t onSet(httpd_req_t *request) {
   return sendJson(request, camera);
 }
 
+esp_err_t onDefaults(httpd_req_t *request) {
+  const char *reason = camSetDefaults();
+  if (reason != nullptr) return refuse(request, reason);
+  char camera[160];
+  camSettingsJson(camera, sizeof(camera));
+  return sendJson(request, camera);
+}
+
 esp_err_t onRestart(httpd_req_t *request) {
   const esp_err_t err = sendJson(request, "{\"restart\":true}");
   restart = true;
@@ -232,6 +292,7 @@ bool controlServerStart() {
   return addHandler("/", HTTP_GET, onPage) &&
          addHandler("/status", HTTP_GET, onStatus) &&
          addHandler("/set", HTTP_POST, onSet) &&
+         addHandler("/defaults", HTTP_POST, onDefaults) &&
          addHandler("/restart", HTTP_POST, onRestart);
 }
 

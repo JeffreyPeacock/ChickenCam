@@ -4,7 +4,7 @@
 
 ChickenCam is a web camera application for an ESP32-S3-CAM board. The board sends camera images over WiFi.
 
-The basic firmware has two ports: one sends the images, and one receives control commands. A client program for a computer connects to both. See [The two network ports](#the-two-network-ports) and [The client](#the-client). There is no gateway yet.
+The basic firmware has two ports: one sends the images, and one receives control commands. A client program for a computer connects to both. See [The two network ports](#the-two-network-ports) and [The client](#the-client). There is no program yet that sends the stream to YouTube.
 
 ## Quick start
 
@@ -150,7 +150,7 @@ Do not connect the two ports to different power sources. It is not known if the 
 
 One device goes in the enclosed coop and one goes in the outdoor run. The project is in the design stage. The requirements, the recommendations and the open decisions are in [docs/Architecture+Design.md](docs/Architecture+Design.md).
 
-The project first finds the limits of this board. Other devices and a YouTube uploader are recorded in [docs/Alternatives.md](docs/Alternatives.md), but they are not active now.
+The project first finds the limits of this board. A separate program will later send the streams to YouTube. Its plan, and other devices that are not active now, are in [docs/Alternatives.md](docs/Alternatives.md).
 
 ## The product
 
@@ -201,6 +201,7 @@ Both ports use HTTP, so a browser or `curl` can also connect to them. In the exa
 | 80, control | `GET /` | a page for a browser that shows the stream and has a menu of the commands |
 | 80, control | `GET /status` | the state of the device, the camera settings and the stream, in JSON |
 | 80, control | `POST /set?size=640x480&quality=20` | changes one or more settings and returns all of them |
+| 80, control | `POST /defaults` | sets all settings to their start values and returns them |
 | 80, control | `POST /restart` | restarts the device |
 
 To see the images in a browser, open `http://ADDRESS`. Close the client first, because the camera serves one viewer. If the stream stops, this page connects again. The address `http://ADDRESS:81` shows only the stream, and a browser then keeps the last image when the stream stops.
@@ -216,7 +217,7 @@ curl -X POST 'http://ADDRESS/set?size=640x480&quality=20'
 | `quality` | 8 to 63 | JPEG quality, 12 at the start. A lower number is a better image and a larger frame. The page calls it "Compression". |
 | `brightness` | -2 to 2 | brightness |
 | `mirror`, `flip` | 0 or 1 | exchanges left and right, or top and bottom |
-| `night` | 0 or 1 | permits a longer exposure in the dark, at a lower frame rate |
+| `night` | 0 or 1 | permits the longest exposure and the highest gain of the sensor in the dark. The frame rate decreases and the image has more noise. |
 
 - The image port serves one client. A second client gets the HTTP error 503.
 - If one value in a `/set` request is incorrect, the camera changes nothing and returns the HTTP error 400.
@@ -234,6 +235,7 @@ curl -X POST 'http://ADDRESS/set?size=640x480&quality=20'
 | `camclient ADDRESS stream --save DIR` | writes each frame to a file |
 | `camclient ADDRESS status` | shows the state of the camera |
 | `camclient ADDRESS set quality=20 flip=1` | changes settings |
+| `camclient ADDRESS defaults` | sets all settings to their start values |
 | `camclient ADDRESS restart` | restarts the camera |
 
 `make -C client test` tests the client with a simulated camera.
@@ -479,8 +481,8 @@ Look here before you solve a problem with the camera, WiFi or motion detection a
 | [easytarget/esp32-cam-webserver](https://github.com/easytarget/esp32-cam-webserver) | LGPL-2.1 | web page and camera settings |
 | [rzeldent/esp32cam-rtsp](https://github.com/rzeldent/esp32cam-rtsp) | GPL-3.0 | RTSP stream and configuration page |
 | [arkhipenko/esp32-cam-mjpeg-multiclient](https://github.com/arkhipenko/esp32-cam-mjpeg-multiclient) | BSD-3-Clause | one MJPEG stream for several clients, with FreeRTOS tasks |
-| [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | MIT | candidate for the gateway |
-| [bluenviron/mediamtx](https://github.com/bluenviron/mediamtx) | MIT | candidate for the gateway |
+| [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | MIT | candidate for the YouTube uploader |
+| [bluenviron/mediamtx](https://github.com/bluenviron/mediamtx) | MIT | candidate for the YouTube uploader |
 
 ChickenCam has the MIT license. Do not copy code from a project with an AGPL, GPL or LGPL license into it. You can read such a project to learn the method.
 
@@ -505,7 +507,7 @@ ChickenCam has the MIT license. Do not copy code from a project with an AGPL, GP
 | `tests/` | test programs that prove one idea each, see [Test programs](#test-programs) |
 | `scripts/cam-dev.sh` | build, upload, monitor and board check |
 | `docs/Architecture+Design.md` | requirements, recommendations and open decisions |
-| `docs/Alternatives.md` | alternative devices and the plan for a YouTube uploader, not active |
+| `docs/Alternatives.md` | alternative devices (not active) and the plan for the YouTube uploader |
 | `docs/board-config.md` | identifiers, fields and labels of the ticket board |
 | `.github/workflows/tests.yml` | CI: script checks and firmware build |
 | `docs/datasheet/` | copies of the vendor datasheets, with source links and a [disclaimer](docs/datasheet/README-DISCLAIMER.md) |

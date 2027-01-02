@@ -31,23 +31,47 @@ struct Setting {
   const char *name;
   int minimum;
   int maximum;
+  int start;
   int (*set)(sensor_t *, int);
   int (*get)(const sensor_t *);
 };
 
+constexpr const char *START_SIZE = "1024x768";
+
+// In the dark, the sensor increases its gain, and in night mode it also makes
+// the exposure longer than one frame, so the frame rate decreases. The driver
+// limits the gain to 15.5 and the exposure to 2352 rows. Night mode permits the
+// maximum of the sensor: a gain of 63.9 and 4095 rows.
+int setNight(sensor_t *sensor, int on) {
+  const int gain = on ? 0x3FF : 0xF8;
+  const int rows = on ? 0xFFF : 0x930;
+  const struct {
+    int address;
+    int value;
+  } REGISTERS[] = {{0x3A18, gain >> 8}, {0x3A19, gain & 0xFF},
+                   {0x3A02, rows >> 8}, {0x3A03, rows & 0xFF},   // 60 Hz lamps
+                   {0x3A14, rows >> 8}, {0x3A15, rows & 0xFF}};  // 50 Hz lamps
+  for (const auto &item : REGISTERS) {
+    if (sensor->set_reg(sensor, item.address, 0xFF, item.value) < 0) return -1;
+  }
+  return sensor->set_aec2(sensor, on);
+}
+
 const Setting SETTINGS[] = {
     // A lower number is a better image and a larger frame.
-    {"quality", 8, 63, [](sensor_t *s, int v) { return s->set_quality(s, v); },
+    {"quality", 8, 63, 12,
+     [](sensor_t *s, int v) { return s->set_quality(s, v); },
      [](const sensor_t *s) -> int { return s->status.quality; }},
-    {"brightness", -2, 2,
+    {"brightness", -2, 2, 0,
      [](sensor_t *s, int v) { return s->set_brightness(s, v); },
      [](const sensor_t *s) -> int { return s->status.brightness; }},
-    {"mirror", 0, 1, [](sensor_t *s, int v) { return s->set_hmirror(s, v); },
+    {"mirror", 0, 1, 0,
+     [](sensor_t *s, int v) { return s->set_hmirror(s, v); },
      [](const sensor_t *s) -> int { return s->status.hmirror; }},
-    {"flip", 0, 1, [](sensor_t *s, int v) { return s->set_vflip(s, v); },
+    {"flip", 0, 1, 0,
+     [](sensor_t *s, int v) { return s->set_vflip(s, v); },
      [](const sensor_t *s) -> int { return s->status.vflip; }},
-    // In the dark, the sensor decreases the frame rate for a longer exposure.
-    {"night", 0, 1, [](sensor_t *s, int v) { return s->set_aec2(s, v); },
+    {"night", 0, 1, 0, setNight,
      [](const sensor_t *s) -> int { return s->status.aec2; }},
 };
 
@@ -115,7 +139,18 @@ bool camStart() {
     Serial.println("camera: FAIL, cannot change the clock");
     return false;
   }
-  return camSet("size", "1024x768", true) == nullptr;
+  return camSetDefaults() == nullptr;
+}
+
+const char *camSetDefaults() {
+  const char *reason = camSet("size", START_SIZE, true);
+  for (const Setting &setting : SETTINGS) {
+    if (reason != nullptr) return reason;
+    char value[8];
+    snprintf(value, sizeof(value), "%d", setting.start);
+    reason = camSet(setting.name, value, true);
+  }
+  return reason;
 }
 
 const char *camSet(const char *name, const char *value, bool apply) {

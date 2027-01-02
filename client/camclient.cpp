@@ -221,6 +221,7 @@ std::string prettyJson(const std::string &json) {
 // `words` is a command and its arguments, for example: set quality=20
 std::string runCommand(const Options &o, const std::vector<std::string> &words) {
   if (words.size() == 1 && words[0] == "status") return control(o, "GET", "/status");
+  if (words.size() == 1 && words[0] == "defaults") return control(o, "POST", "/defaults");
   if (words.size() == 1 && words[0] == "restart") return control(o, "POST", "/restart");
   if (words.size() > 1 && words[0] == "set") {
     std::string path = "/set?";
@@ -232,7 +233,7 @@ std::string runCommand(const Options &o, const std::vector<std::string> &words) 
     }
     return control(o, "POST", path);
   }
-  throw std::runtime_error("the commands are: status, set NAME=VALUE..., restart");
+  throw std::runtime_error("the commands are: status, set NAME=VALUE..., defaults, restart");
 }
 
 struct Totals {
@@ -373,7 +374,7 @@ int view(const Options &o) {
       std::this_thread::sleep_for(std::chrono::seconds(1));
     }
   });
-  std::cout << "commands: status, set NAME=VALUE..., restart, quit" << std::endl;
+  std::cout << "commands: status, set NAME=VALUE..., defaults, restart, quit" << std::endl;
   std::string line;
   while (!ended) {
     pollfd input = {STDIN_FILENO, POLLIN, 0};
@@ -409,6 +410,7 @@ int usage() {
                "  status              show the state of the camera\n"
                "  set NAME=VALUE...   change settings: size, quality, brightness,\n"
                "                      mirror, flip, night\n"
+               "  defaults            set all settings to their start values\n"
                "  restart             restart the camera\n"
                "  stream              read the images and measure the data rate\n"
                "  view                show the images and read commands (needs ffplay)\n\n"

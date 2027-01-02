@@ -11,6 +11,10 @@ bool camStart();
 // Returns null, or the reason for the refusal.
 const char *camSet(const char *name, const char *value, bool apply);
 
+// Sets all settings to their start values. Returns null, or the reason for
+// the failure.
+const char *camSetDefaults();
+
 // Writes the current settings as a JSON object.
 void camSettingsJson(char *out, size_t size);
 
