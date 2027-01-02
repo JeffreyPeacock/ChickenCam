@@ -522,6 +522,7 @@ Look here before you solve a problem with the camera, WiFi or motion detection a
 | [rzeldent/esp32cam-rtsp](https://github.com/rzeldent/esp32cam-rtsp) | GPL-3.0 | RTSP stream and configuration page |
 | [arkhipenko/esp32-cam-mjpeg-multiclient](https://github.com/arkhipenko/esp32-cam-mjpeg-multiclient) | BSD-3-Clause | one MJPEG stream for several clients, with FreeRTOS tasks |
 | [profharris/GOOUUU_ESP32-S3-CAM](https://github.com/profharris/GOOUUU_ESP32-S3-CAM) | MIT | pin map and description of the same board |
+| [profharris/GOOUUU-Tech-ESP32-S3-CAM-Expansion-Board](https://github.com/profharris/GOOUUU-Tech-ESP32-S3-CAM-Expansion-Board) | MIT | expansion board for the same board, and pictures of similar boards |
 | [zhuhai-esp/ESP32-S3-Goouuu-Cam](https://github.com/zhuhai-esp/ESP32-S3-Goouuu-Cam) | none, do not copy | schematic and pin picture of the same board |
 | [ManuelRandazzo/ESP32-S3_N16R8_DevKitC_GOOUUU](https://github.com/ManuelRandazzo/ESP32-S3_N16R8_DevKitC_GOOUUU) | CC-BY-SA-4.0 | board with a similar radio module and no camera: photo, 3D model and KiCad files |
 | [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) | MIT | candidate for the YouTube uploader |
