@@ -4,7 +4,7 @@
 
 ChickenCam is a web camera application for an ESP32-S3-CAM board. The board sends camera images over WiFi.
 
-The basic firmware has two ports: one sends the images, and one receives control commands. A client program for a computer connects to both. See [The two network ports](#the-two-network-ports) and [The client](#the-client). There is no motion detection, web page or gateway yet.
+The basic firmware has two ports: one sends the images, and one receives control commands. A client program for a computer connects to both. See [The two network ports](#the-two-network-ports) and [The client](#the-client). There is no gateway yet.
 
 ## Quick start
 
@@ -496,6 +496,8 @@ ChickenCam has the MIT license. Do not copy code from a project with an AGPL, GP
 | `include/board_pins.h` | camera pin map |
 | `src/main.cpp` | start of the ChickenCam firmware |
 | `src/cam.cpp` | camera start and settings |
+| `src/capture.cpp` | capture task, takes each frame and discards old ones |
+| `src/analysis.cpp` | analysis task, measures the light |
 | `src/stream_server.cpp` | image port |
 | `src/control_server.cpp` | control port |
 | `src/wifi_link.cpp` | WiFi connection |

@@ -15,6 +15,18 @@ constexpr framesize_t SIZES[] = {FRAMESIZE_QVGA, FRAMESIZE_VGA,  FRAMESIZE_XGA,
 // stream becomes slow or stops. 16 MHz does not.
 constexpr int CLOCK_MHZ = 16;
 
+// Two tasks use the control connection to the sensor. One access has more than
+// one step, so it needs a lock.
+SemaphoreHandle_t sensorLock = nullptr;
+
+class SensorGuard {
+ public:
+  SensorGuard() { xSemaphoreTake(sensorLock, portMAX_DELAY); }
+  ~SensorGuard() { xSemaphoreGive(sensorLock); }
+  SensorGuard(const SensorGuard &) = delete;
+  SensorGuard &operator=(const SensorGuard &) = delete;
+};
+
 struct Setting {
   const char *name;
   int minimum;
@@ -58,6 +70,8 @@ const char *setSize(sensor_t *sensor, const char *value, bool apply) {
 }  // namespace
 
 bool camStart() {
+  sensorLock = xSemaphoreCreateMutex();
+  if (sensorLock == nullptr) return false;
   camera_config_t c = {};
   c.pin_pwdn = CAM_PIN_PWDN;
   c.pin_reset = CAM_PIN_RESET;
@@ -85,9 +99,10 @@ bool camStart() {
   // a smaller size only.
   c.frame_size = FRAMESIZE_QXGA;
   c.jpeg_quality = 12;
-  c.fb_count = 3;
+  // The capture task, its queue and the stream hold one frame each.
+  c.fb_count = 4;
   c.fb_location = CAMERA_FB_IN_PSRAM;
-  // The driver discards the oldest frame when the viewer is slow.
+  // If the capture task is late, the driver discards the oldest frame.
   c.grab_mode = CAMERA_GRAB_LATEST;
   const esp_err_t err = esp_camera_init(&c);
   if (err != ESP_OK) {
@@ -106,6 +121,7 @@ bool camStart() {
 const char *camSet(const char *name, const char *value, bool apply) {
   sensor_t *sensor = esp_camera_sensor_get();
   if (sensor == nullptr) return "the camera did not start";
+  const SensorGuard guard;
   if (strcmp(name, "size") == 0) return setSize(sensor, value, apply);
   for (const Setting &setting : SETTINGS) {
     if (strcmp(setting.name, name) != 0) continue;
@@ -136,4 +152,19 @@ void camSettingsJson(char *out, size_t size) {
                      setting.get(sensor));
   }
   if (used < size) snprintf(out + used, size - used, "}");
+}
+
+bool camReadLight(uint32_t &exposureRows, uint32_t &frameRows, float &gain) {
+  sensor_t *sensor = esp_camera_sensor_get();
+  if (sensor == nullptr) return false;
+  const SensorGuard guard;
+  // OV3660 datasheet, sections 4.5 and 7: both values are in units of 1/16.
+  const int exposure = sensor->get_reg(sensor, 0x3500, 0xFFFFF);
+  const int rows = sensor->get_reg(sensor, 0x380E, 0xFFFF);
+  const int amplification = sensor->get_reg(sensor, 0x350A, 0x3FF);
+  if (exposure < 0 || rows < 0 || amplification < 0) return false;
+  exposureRows = exposure / 16;
+  frameRows = rows;
+  gain = amplification / 16.0f;
+  return true;
 }

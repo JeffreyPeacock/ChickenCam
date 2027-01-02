@@ -8,6 +8,7 @@
 #include <lwip/sockets.h>
 
 #include "cam.h"
+#include "capture.h"
 #include "control_server.h"
 #include "stream_server.h"
 
@@ -199,13 +200,14 @@ static void testServers(uint8_t *buffer, size_t size) {
                 static_cast<long>(lost));
   report("20 connections one after another", all && lost < 2048);
   Serial.printf("camera errors: %lu\n",
-                static_cast<unsigned long>(streamStatus().cameraErrors));
+                static_cast<unsigned long>(captureStatus().errors));
 }
 
 void setup() {
   Serial.begin(115200);
   WiFi.mode(WIFI_STA);  // starts the network layer, connects to nothing
   report("the camera starts", camStart());
+  report("the capture task starts", captureStart());
   report("the control port starts", controlServerStart());
   report("the image port starts", streamServerStart());
 }

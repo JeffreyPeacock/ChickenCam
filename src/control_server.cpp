@@ -6,7 +6,9 @@
 
 #include <atomic>
 
+#include "analysis.h"
 #include "cam.h"
+#include "capture.h"
 #include "stream_server.h"
 
 namespace {
@@ -76,21 +78,38 @@ esp_err_t onStatus(httpd_req_t *request) {
   char camera[160];
   camSettingsJson(camera, sizeof(camera));
   const StreamStatus stream = streamStatus();
-  char json[640];
+  const CaptureStatus capture = captureStatus();
+  const AnalysisStatus light = analysisStatus();
+  char json[1024];
   snprintf(json, sizeof(json),
            "{\"uptime_s\":%lu,\"reset_reason\":%d,\"free_heap\":%lu,"
-           "\"free_psram\":%lu,\"wifi_rssi\":%d,\"wifi_channel\":%d,\"camera\":%s,"
+           "\"free_psram\":%lu,\"wifi_rssi\":%d,\"wifi_channel\":%d,"
+           "\"chip_temperature_c\":%.0f,\"camera\":%s,"
+           "\"capture\":{\"fps\":%.1f,\"frames\":%lu,\"discarded\":%lu,"
+           "\"errors\":%lu},"
+           "\"light\":{\"valid\":%s,\"exposure_rows\":%lu,\"frame_rows\":%lu,"
+           "\"gain\":%.1f},"
            "\"stream\":{\"active\":%s,\"fps\":%.1f,\"frames\":%lu,"
-           "\"kilobytes\":%lu,\"camera_errors\":%lu}}",
+           "\"kilobytes\":%lu},\"free_stack\":{\"capture\":%lu,"
+           "\"analysis\":%lu,\"stream\":%lu,\"control\":%lu}}",
            static_cast<unsigned long>(esp_timer_get_time() / 1000000),
            static_cast<int>(esp_reset_reason()),
            static_cast<unsigned long>(ESP.getFreeHeap()),
            static_cast<unsigned long>(ESP.getFreePsram()), WiFi.RSSI(),
-           static_cast<int>(WiFi.channel()), camera,
+           static_cast<int>(WiFi.channel()), temperatureRead(), camera,
+           capture.framesPerSecond, static_cast<unsigned long>(capture.frames),
+           static_cast<unsigned long>(capture.discarded),
+           static_cast<unsigned long>(capture.errors),
+           light.valid ? "true" : "false",
+           static_cast<unsigned long>(light.exposureRows),
+           static_cast<unsigned long>(light.frameRows), light.gain,
            stream.active ? "true" : "false", stream.framesPerSecond,
            static_cast<unsigned long>(stream.frames),
            static_cast<unsigned long>(stream.kilobytes),
-           static_cast<unsigned long>(stream.cameraErrors));
+           static_cast<unsigned long>(capture.freeStack),
+           static_cast<unsigned long>(light.freeStack),
+           static_cast<unsigned long>(stream.freeStack),
+           static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
   return sendJson(request, json);
 }
 
@@ -144,6 +163,7 @@ bool addHandler(const char *path, httpd_method_t method,
 bool controlServerStart() {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.server_port = CONTROL_PORT;
+  config.stack_size = 6144;  // /status builds its answer on the stack
   config.max_open_sockets = 4;
   config.lru_purge_enable = true;  // a new client replaces the oldest one
   if (httpd_start(&server, &config) != ESP_OK) return false;

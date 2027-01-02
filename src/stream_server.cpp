@@ -7,6 +7,8 @@
 
 #include <atomic>
 
+#include "capture.h"
+
 // The HTTP server runs its handlers in one task. A handler that sends the
 // stream would block that task, and a second client would get no answer. So
 // the handler gives the socket to the sender task and returns. The server
@@ -15,7 +17,7 @@
 namespace {
 
 constexpr int NO_CLIENT = -1;
-constexpr int MAX_CAMERA_ERRORS = 5;  // one after another, about 4 s each
+constexpr uint32_t MAX_WAIT_MS = 20000;  // without a frame from the camera
 
 httpd_handle_t server = nullptr;
 TaskHandle_t sender = nullptr;
@@ -25,7 +27,6 @@ std::atomic<bool> stopSender{false};
 
 std::atomic<float> framesPerSecond{0};
 std::atomic<uint32_t> frames{0};
-std::atomic<uint32_t> cameraErrors{0};
 std::atomic<uint32_t> kilobytes{0};
 
 const char RESPONSE[] =
@@ -63,17 +64,16 @@ void sendStream(int socket) {
   uint32_t windowStart = millis();
   uint32_t windowFrames = 0;
   uint32_t bytes = 0;
-  int errors = 0;
+  uint32_t lastFrame = millis();
+  captureStartDelivery();
   bool ok = sendAll(socket, RESPONSE, sizeof(RESPONSE) - 1);
   while (ok && !stopSender) {
-    camera_fb_t *frame = esp_camera_fb_get();
+    camera_fb_t *frame = captureTake(200);
     if (frame == nullptr) {
-      cameraErrors++;
-      if (++errors >= MAX_CAMERA_ERRORS) break;
-      vTaskDelay(pdMS_TO_TICKS(10));
+      if (millis() - lastFrame >= MAX_WAIT_MS) break;
       continue;
     }
-    errors = 0;
+    lastFrame = millis();
     ok = sendFrame(socket, frame);
     bytes += frame->len;
     esp_camera_fb_return(frame);
@@ -89,6 +89,7 @@ void sendStream(int socket) {
       windowFrames = 0;
     }
   }
+  captureStopDelivery();
   framesPerSecond = 0;
 }
 
@@ -166,6 +167,8 @@ StreamStatus streamStatus() {
   status.framesPerSecond = framesPerSecond;
   status.frames = frames;
   status.kilobytes = kilobytes;
-  status.cameraErrors = cameraErrors;
+  if (sender != nullptr) {
+    status.freeStack = uxTaskGetStackHighWaterMark(sender);
+  }
   return status;
 }

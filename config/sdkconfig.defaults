@@ -17,6 +17,13 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_MBEDTLS_PSK_MODES=y
 CONFIG_MBEDTLS_KEY_EXCHANGE_PSK=y
 CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+# The camera driver task. With the default of 2048 bytes, its stack overflows
+# when it prints a warning about an incomplete image, and the device restarts.
+CONFIG_CAMERA_TASK_STACK_SIZE=4096
+# If the capture task, the analysis task or core 0 stops for 10 s, the device
+# restarts. Without PANIC, the watchdog only prints a message.
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
 CONFIG_HTTPD_WS_SUPPORT=y
 
 # The stream needs the values below. The Arduino libraries have a send buffer of
