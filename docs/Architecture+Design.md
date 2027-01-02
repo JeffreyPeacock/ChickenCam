@@ -5,8 +5,8 @@ This document records the requirements, the architecture and each design decisio
 ## How to use this document
 
 - Each decision has a number that does not change. Add a new decision at the end of the log.
-- The status is one of these: proposed (the owner did not decide yet), accepted (the owner decided), rejected, or replaced by AD-nn.
-- Only the owner can accept or reject a decision.
+- The status is one of these: proposed (the owner did not decide yet), accepted (the owner decided), on hold (the owner stopped the work but can continue it), rejected, or replaced by AD-nn.
+- Only the owner can accept, reject or hold a decision.
 - Do not delete a decision or change its meaning. If a decision changes, add a new one and set the status of the old one to "replaced by AD-nn".
 - Hardware facts and test results are in `README.md`. This document refers to them and does not repeat them.
 
@@ -20,13 +20,13 @@ This document records the requirements, the architecture and each design decisio
 The owner has three boards and plans to install all of them (2027-01-01). The location of the third board is not decided. The first goal is a prototype that operates locally. The installation comes after that.
 
 1. The firmware must detect low light and scale the image capture to match it.
-2. Wanted: the coop camera does not stream all the time. It detects motion with the camera, then starts the stream.
+2. On hold since 2027-01-01: the coop camera detects motion, then starts the stream. The owner expects to stream all the time in its place, see AD-17.
 3. Wanted: the run camera detects predators that enter the run or try to enter it.
 4. The owner prefers C and C++ for all code, for performance.
 
 ## Architecture
 
-There are two cameras with the same hardware. Each camera captures images, measures light and motion, and serves one stream over WiFi.
+There are two cameras with the same hardware. Each camera captures images all the time, measures the light, and serves one stream over WiFi. There is no motion detection now, see AD-17.
 
 The cameras are intended for an isolated network that contains only IoT devices. A gateway on the same network connects to each camera and serves the web page. All viewers see the same stream from the gateway. See AD-12 to AD-14.
 
@@ -89,44 +89,44 @@ These values come from the installed SDK (Arduino core 2.0.17). The highest poss
 
 #### Tasks of the application
 
-The basic firmware does not have the Capture and Analysis tasks yet. Its sender task takes each frame from the driver directly, and the driver discards the oldest frame when the viewer is slow. That is sufficient while only one task uses the frames. Motion detection needs the same frames, so it needs the structure below.
+The firmware has these four tasks since 2027-01-01 (AD-03). Capture takes frames all the time, also without a viewer, so the driver never holds an old frame.
 
-The four tasks are from AD-03, which is proposed. The priorities and stack sizes below are first values for a test, not measured values.
+Analysis measures the light once each second. It reads the exposure and the gain from the sensor and needs no frame. It does not change the camera mode yet, that is the work of [#8](https://github.com/JeffreyPeacock/ChickenCam/issues/8).
 
-| Task | Core | Priority | Stack | Waits for |
-|---|---|---|---|---|
-| Capture | 1 | 6 | 4 KB | the next frame from the driver |
-| Stream | no fixed core | 5 | 4 KB | a frame in the queue, then the socket |
-| Control | no fixed core | 5 | 4 KB | a request or a command on the control port |
-| Analysis | 1 | 3 | 6 KB | a frame, for motion (AD-07) and light |
+The free stack is the smallest value in a 30-second test with a slow viewer.
+
+| Task | Core | Priority | Stack | Free stack | Waits for |
+|---|---|---|---|---|---|
+| Capture | 1 | 6 | 4 KB | 3216 bytes | the next frame from the driver |
+| Stream | no fixed core | 5 | 4 KB | 1912 bytes | a frame in the queue, then the socket |
+| Control | no fixed core | 5 | 6 KB | 2376 bytes | a request or a command on the control port |
+| Analysis | 1 | 3 | 4 KB | 2968 bytes | a timer, one second |
 
 - All priorities are below TCP/IP, so the application cannot delay the network.
 - Capture is the highest, because a late capture loses a frame. It does little work, so it does not keep the other tasks waiting.
 - Analysis is the lowest, because a late result is acceptable.
-- Stream and Control are the tasks of the two HTTP server instances in AD-05. The application does not create more tasks for them.
-- If the owner accepts AD-16, a fifth small task waits for the interrupt of the PIR sensor. Analysis then measures only the light and needs no frames.
+- Control is the task of its HTTP server instance (AD-05). The server instance of the stream has its own task for new connections, and the Stream task sends the frames.
+- If the owner accepts AD-16, a fifth small task waits for the interrupt of the PIR sensor.
 
 #### Data between the tasks
 
 ```
 camera driver --> Capture --> queue of 1 frame --> Stream --> image port
-                                                     ^
-PIR interrupt --> Motion ---- start and stop --------+
-                                                     |
-control port <--> Control --- settings, commands ----+
-                     ^
-                     +------- events from Motion, light level from Analysis
+
+control port <--> Control --- settings ---> camera sensor
+                     ^                           |
+                     +------ light level --- Analysis
 ```
 
 1. A frame pointer moves through the queue. The image data is not copied.
 2. One task owns a frame at a time. The task that receives it must return it to the driver.
 3. If the queue is full, Capture discards the oldest frame (AD-04). A slow viewer gets fewer frames and never delays Capture.
 4. If two tasks need the same frame, the frame needs a count of its users. The last user returns it. Prefer a design that does not need this.
-5. Only Control changes the settings. The other tasks read them with a lock.
-6. Only one task calls the functions that change the camera sensor. The other tasks send it a request.
+5. Each access to the registers of the camera sensor uses one lock in `cam.cpp`, because Control writes and Analysis reads.
+6. Values that other tasks read, such as counters, are atomic or have a lock.
 7. An interrupt function only wakes a task.
 
-The number of frame buffers must be one more than the number of frames that the tasks can hold. Capture, the queue and Stream hold one each, so the first value is four. At 1024x768 a frame is about 21 KB, but the driver reserves more for each buffer. Measure the free PSRAM.
+The number of frame buffers must be one more than the number of frames that the tasks can hold. Capture, the queue and Stream hold one each, so there are four. With four buffers, 5.8 MB of the PSRAM is free.
 
 #### Limits from the measurements
 
@@ -140,12 +140,14 @@ The number of frame buffers must be one more than the number of frames that the 
 | A queue transfer takes 1.6 µs. | The cost of four separate tasks is small. |
 | Two cores without a lock lost about half of the counts. | Rules 2, 5 and 6 above are necessary. |
 
-The test did not use the camera or WiFi. A test of the four tasks with both of them in use is the work of [#4](https://github.com/JeffreyPeacock/ChickenCam/issues/4).
+This test did not use the camera or WiFi. The firmware then ran with both of them on 2027-01-01, at 1024x768: 17.7 frames per second at the viewer and no damaged frame in 40 s. A viewer that read two frames per second did not delay the capture, which stayed at 17.8 frames per second.
 
 #### Protection against a stop
 
-- The watchdog monitors the idle task of core 0 with a limit of 5 s. It does not monitor core 1.
-- Capture, Analysis and Motion can stop on core 1 and the watchdog does not see it. Register each of these tasks with `esp_task_wdt_add`, and let each one report at least once in 5 s. Each wait must then be shorter than 5 s.
+- The watchdog monitors the idle task of core 0, Capture and Analysis, with a limit of 10 s. It restarts the device. A test stopped Capture on purpose, and the board restarted and captured again.
+- Register each new task on core 1 with `esp_task_wdt_add`. Each of its waits must be shorter than 10 s.
+- If the camera gives no frame five times in a row, about 20 s, the device restarts. It does not restart if the camera gave no frame since the start, because the control port must then report the fault.
+- The task of the camera driver needs a stack of 4096 bytes. With the default of 2048 bytes, the stack overflowed when the driver printed a warning about an incomplete image (`NO-SOI`), and the board restarted again and again.
 - Each send to a socket needs a time limit. If the gateway disappears, Stream must stop its wait and accept a new connection (AD-14).
 
 ## Decision log
@@ -154,11 +156,11 @@ The test did not use the camera or WiFi. A test of the four tasks with both of t
 |---|---|---|---|
 | AD-01 | C and C++ for all application code | accepted | none |
 | AD-02 | A permanent lamp in the coop | accepted | none |
-| AD-03 | FreeRTOS tasks for capture, analysis, stream and control | proposed | [#4](https://github.com/JeffreyPeacock/ChickenCam/issues/4) |
-| AD-04 | Discard old frames when a viewer is slow | proposed | [#5](https://github.com/JeffreyPeacock/ChickenCam/issues/5) |
+| AD-03 | FreeRTOS tasks for capture, analysis, stream and control | accepted | [#4](https://github.com/JeffreyPeacock/ChickenCam/issues/4) |
+| AD-04 | Discard old frames when a viewer is slow | accepted | [#5](https://github.com/JeffreyPeacock/ChickenCam/issues/5) |
 | AD-05 | A second HTTP server instance for the stream | accepted | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
-| AD-06 | Sensor exposure and gain as the light measurement | proposed | [#8](https://github.com/JeffreyPeacock/ChickenCam/issues/8) |
-| AD-07 | Motion detection by frame comparison in the coop | accepted | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
+| AD-06 | Sensor exposure and gain as the light measurement | accepted | [#8](https://github.com/JeffreyPeacock/ChickenCam/issues/8) |
+| AD-07 | Motion detection by frame comparison in the coop | on hold | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 | AD-08 | A PIR sensor and a lamp at the run | proposed | [#10](https://github.com/JeffreyPeacock/ChickenCam/issues/10) |
 | AD-09 | 1024x768 for live video, 2048x1536 for still images | proposed | [#12](https://github.com/JeffreyPeacock/ChickenCam/issues/12) |
 | AD-10 | Constant power at both devices, no battery | accepted | none |
@@ -168,6 +170,8 @@ The test did not use the camera or WiFi. A test of the four tasks with both of t
 | AD-14 | One stream for each camera, and a gateway for all viewers | accepted | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | AD-15 | Internet access through a VPS and a tunnel | accepted | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
 | AD-16 | A PIR sensor for motion detection in the coop, possible later in place of AD-07 | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
+| AD-17 | Live stream all the time, no motion detection | accepted | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
+| AD-18 | Indoor USB-A chargers, with protection added at the installation | accepted | [#21](https://github.com/JeffreyPeacock/ChickenCam/issues/21) |
 
 ### AD-01: C and C++ for all application code
 
@@ -189,7 +193,7 @@ The type of lamp is not decided. An infrared lamp is possible only if a test sho
 
 ### AD-03: FreeRTOS tasks
 
-Status: proposed, 2026-12-28
+Status: accepted, 2027-01-01. Proposed on 2026-12-28.
 
 Decision: Divide the application into the four tasks below. Use FreeRTOS tasks, not `std::thread`.
 
@@ -198,17 +202,17 @@ Reason: One task can work while a different task waits. FreeRTOS tasks set the c
 | Task | Core | Work |
 |---|---|---|
 | Capture | 1 | gets each frame and gives it to the other tasks |
-| Analysis | 1, lower priority than capture | motion and light level |
+| Analysis | 1, lower priority than capture | measures the light level, and selects the camera mode for it (AD-06). Motion detection can be added here if AD-07 continues. |
 | Stream | no fixed core | sends frames to the viewers |
 | Control | no fixed core | web page, settings, status |
 
-A watchdog (a timer that restarts a device that stops) monitors the idle task of core 0 with a limit of 5 s. A task on core 0 that never waits causes a restart.
+A watchdog (a timer that restarts a device that stops) monitors the idle task of core 0. A task on core 0 that never waits causes a restart.
 
 The test program `tests/threads.cpp` passed on one board on 2026-12-29. Two cores did a calculation 2.00 times as fast as one core. Two cores read the PSRAM only 1.03 times as fast as one core, because they share one connection to it. The camera frames are in the PSRAM, so a second core does not make work that is limited by frame reads faster.
 
 ### AD-04: Discard old frames when a viewer is slow
 
-Status: proposed, 2026-12-28
+Status: accepted, 2027-01-01. Proposed on 2026-12-28.
 
 Decision: Pass frames between tasks with a FreeRTOS queue. If the queue is full, discard the oldest frame.
 
@@ -239,7 +243,7 @@ The handler of the image port gives the socket to a separate sender task and ret
 
 ### AD-06: Sensor exposure and gain as the light measurement
 
-Status: proposed, 2026-12-28
+Status: accepted, 2027-01-01. Proposed on 2026-12-28.
 
 Decision: Use the exposure and gain values of the sensor as the light measurement. As the light decreases, change the image size, the frame rate and night mode. Use different thresholds for the two directions, so that the mode does not change repeatedly at dusk. The thresholds must come from a test, because the datasheet gives no minimum light level.
 
@@ -249,7 +253,7 @@ This matters most for the run at dawn, at dusk and in shade. The light in the co
 
 ### AD-07: Motion detection by frame comparison in the coop
 
-Status: accepted, 2026-12-29. This is the first method, because the owner has no PIR sensor now.
+Status: on hold, 2027-01-01, because of AD-17. Accepted on 2026-12-29 as the first method, because the owner has no PIR sensor.
 
 Decision: Keep the camera on at a low frame rate and compare each frame with the previous one. The camera library can decode a JPEG at one eighth of its size, so a 1024x768 frame becomes 128x96 pixels. Start the stream when enough pixels change, and stop it after a period with no motion.
 
@@ -390,6 +394,30 @@ The data comes from seller and datasheet copies and from user reports. No sensor
 - It gives motion or no motion. It cannot show where the motion is, or if the animal is a chicken.
 - GPIO21 is the first choice. It is probably free, it is not an ADC pin, and it can wake the chip from deep sleep. The header labels must confirm that it is available (#14).
 
+### AD-17: Live stream all the time
+
+Status: accepted, 2027-01-01
+
+Decision: Each camera captures all the time and sends the stream when a viewer or the gateway connects. Motion does not start or stop the stream.
+
+Reason: The owner expects to use only live streaming. Chickens move for most of the day, so motion detection saves little by day.
+
+- The work on motion detection in the coop is on hold (AD-07, [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9)). The detection of predators at the run is a separate question (AD-08).
+- The camera and the WiFi operate all the time. The 24-hour test of the prototype must show that the board does not restart and does not become too hot.
+- One camera sends about 3 Mbit/s all the time at 1024x768 while a viewer is connected. The WiFi test at the coop and the run must use this load ([#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3)).
+
+### AD-18: Power supplies
+
+Status: accepted, 2027-01-01
+
+Decision: Use a common indoor charger with a USB-A port (5 V, 2 A, UL or ETL listed) and a USB-A to USB-C cable for each board. Do not use a supply that needs an adapter from micro-USB to USB-C. The owner adds protection against water, dust and animals at the installation.
+
+Reason: A weatherproof supply costs more, and an adapter is one more connection that can fail.
+
+- The supply must start at -18 °C (0 °F). Common chargers are specified for 0 to 40 °C.
+- A charger that operates makes heat, and a closed box keeps some of it. A board uses little power, so the heat is small. The critical time is a start after a power failure, when the charger is as cold as the air.
+- Test: keep one charger in a freezer at about -18 °C for some hours with no load, then connect a board and start it there.
+
 ## Open decisions
 
 | Number | Question | Effect | Ticket |
@@ -398,7 +426,7 @@ The data comes from seller and datasheet copies and from user reports. No sensor
 | OD-2 | What must happen when a predator is detected: a message, a recording, a lamp or a sound? | AD-08 | [#11](https://github.com/JeffreyPeacock/ChickenCam/issues/11) |
 | OD-3 | Closed on 2026-12-28 by AD-10. The question was: is there mains power at the coop and at the run? | none | none |
 | OD-4 | Is the WiFi signal sufficient at both locations? Measure it there. | image size and frame rate | [#3](https://github.com/JeffreyPeacock/ChickenCam/issues/3) |
-| OD-5 | Does motion detection run on the camera or on the gateway? | AD-07, WiFi traffic | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
+| OD-5 | Does motion detection run on the camera or on the gateway? | AD-07, WiFi traffic. On hold, see AD-17 | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 | OD-6 | Does the gateway use existing software or our own program? | AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | OD-7 | How does a camera report an event, such as a PIR detection, to the gateway? | AD-08, AD-14 | [#19](https://github.com/JeffreyPeacock/ChickenCam/issues/19) |
 | OD-8 | Who can view the web page from the internet, and how do they sign in? | AD-15 | [#20](https://github.com/JeffreyPeacock/ChickenCam/issues/20) |
