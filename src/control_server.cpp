@@ -27,6 +27,7 @@ img{max-width:100%;max-height:80vh}
 #menu{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;align-items:center;padding:8px}
 label{display:flex;gap:6px;align-items:center}
 select,button{font:inherit;padding:4px 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;width:100%}
 #actions{padding:8px 8px 24px}
 #actions button{margin:0 10px}
 #error{color:#f88}
@@ -37,14 +38,18 @@ td{border-top:1px solid #444;padding:3px 10px}
 td+td{text-align:right}</style></head>
 <body><img id="image" alt="camera image"><div id="text">connecting</div>
 <div id="menu">
-<label>Size <select name="size"><option>320x240<option>640x480<option>1024x768
-<option>1280x720<option>1600x1200<option>2048x1536</select></label>
+<div class="row">
 <label>Compression <input type="range" name="quality" min="8" max="63"><output></output></label>
 <label>Brightness <input type="range" name="brightness" min="-2" max="2"><output></output></label>
+<label>Lamp <input type="range" name="lamp" min="0" max="100" step="5"><output></output>%</label>
+</div>
+<div class="row">
+<label>Size <select name="size"><option>320x240<option>640x480<option>1024x768
+<option>1280x720<option>1600x1200<option>2048x1536</select></label>
 <label><input type="checkbox" name="mirror">Mirror</label>
 <label><input type="checkbox" name="flip">Flip</label>
 <label><input type="checkbox" name="night">Night mode</label>
-<label>Lamp <input type="range" name="lamp" min="0" max="100" step="5"><output></output>%</label>
+</div>
 </div><div id="error"></div><div id="details"></div>
 <div id="actions"><button id="defaults">Default values</button><button id="restart">Restart</button></div><script>
 const get = (id) => document.getElementById(id);
