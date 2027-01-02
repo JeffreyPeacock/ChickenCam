@@ -35,14 +35,14 @@ image.onerror = () => { refused = true; };
 async function check() {
   try {
     const answer = await fetch("/status", {signal: AbortSignal.timeout(4000)});
-    const {stream, wifi_rssi} = await answer.json();
+    const {camera, stream, wifi_rssi} = await answer.json();
     if (refused && stream.active) {
       text.textContent = "a different viewer uses the camera";
     } else if (!stream.active) {
       text.textContent = "connecting";
       open();
     } else {
-      text.textContent = `${stream.fps} frames/s, signal ${wifi_rssi} dBm`;
+      text.textContent = `${camera.size}, ${stream.fps} frames/s, signal ${wifi_rssi} dBm`;
     }
   } catch (error) {
     text.textContent = "no connection to the camera";

@@ -172,6 +172,7 @@ This test did not use the camera or WiFi. The firmware then ran with both of the
 | AD-16 | A PIR sensor for motion detection in the coop, possible later in place of AD-07 | proposed | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 | AD-17 | Live stream all the time, no motion detection | accepted | [#9](https://github.com/JeffreyPeacock/ChickenCam/issues/9) |
 | AD-18 | Indoor USB-A chargers, with protection added at the installation | accepted | [#21](https://github.com/JeffreyPeacock/ChickenCam/issues/21) |
+| AD-19 | Port 80 for the page, control and status, port 81 for the images | accepted | [#6](https://github.com/JeffreyPeacock/ChickenCam/issues/6) |
 
 ### AD-01: C and C++ for all application code
 
@@ -417,6 +418,17 @@ Reason: A weatherproof supply costs more, and an adapter is one more connection 
 - The supply must start at -18 °C (0 °F). Common chargers are specified for 0 to 40 °C.
 - A charger that operates makes heat, and a closed box keeps some of it. A board uses little power, so the heat is small. The critical time is a start after a power failure, when the charger is as cold as the air.
 - Test: keep one charger in a freezer at about -18 °C for some hours with no load, then connect a board and start it there.
+
+### AD-19: Port numbers
+
+Status: accepted, 2027-01-01
+
+Decision: Port 80 serves the page for a browser, the control commands and the status. Port 81 serves only the images. The page on port 80 also has a menu of the commands.
+
+Reason: With port 80, a browser needs only the address. AD-05 gives the reason for two ports.
+
+- The camera has no password and no encryption. Each device on its network can see the images and change the settings. The isolated network (AD-13) is the protection.
+- The gateway must not forward port 80 of a camera to the internet. It serves its own page and only the images (AD-14, AD-15).
 
 ## Open decisions
 
