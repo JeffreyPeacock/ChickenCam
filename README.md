@@ -198,7 +198,7 @@ Both ports use HTTP, so a browser or `curl` can also connect to them. In the exa
 | Port | Request | Result |
 |---|---|---|
 | 81, images | `GET /` or `GET /stream` | MJPEG: one HTTP answer that does not end, with one JPEG image after another |
-| 80, control | `GET /` | a page for a browser that shows the stream |
+| 80, control | `GET /` | a page for a browser that shows the stream and has a menu of the commands |
 | 80, control | `GET /status` | the state of the device, the camera settings and the stream, in JSON |
 | 80, control | `POST /set?size=640x480&quality=20` | changes one or more settings and returns all of them |
 | 80, control | `POST /restart` | restarts the device |
@@ -213,7 +213,7 @@ curl -X POST 'http://ADDRESS/set?size=640x480&quality=20'
 | Setting | Values | Meaning |
 |---|---|---|
 | `size` | 320x240, 640x480, 1024x768, 1280x720, 1600x1200, 2048x1536 | image size, 1024x768 at the start |
-| `quality` | 8 to 63 | JPEG quality, 12 at the start. A lower number is a better image and a larger frame. |
+| `quality` | 8 to 63 | JPEG quality, 12 at the start. A lower number is a better image and a larger frame. The page calls it "Compression". |
 | `brightness` | -2 to 2 | brightness |
 | `mirror`, `flip` | 0 or 1 | exchanges left and right, or top and bottom |
 | `night` | 0 or 1 | permits a longer exposure in the dark, at a lower frame rate |

@@ -17,25 +17,87 @@ httpd_handle_t server = nullptr;
 std::atomic<bool> restart{false};
 
 // A browser shows the last image when a stream stops, with no message. This
-// page asks for the status and opens the stream again.
-const char PAGE[] = R"(<!DOCTYPE html>
+// page asks for the status and opens the stream again. Its menu sends the same
+// commands as /set and /restart.
+const char PAGE[] = R"HTML(<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>ChickenCam</title>
 <meta name="viewport" content="width=device-width">
 <style>body{margin:0;background:#111;color:#ddd;font:16px sans-serif;text-align:center}
-img{max-width:100%;max-height:92vh}</style></head>
-<body><img id="image" alt="camera image"><div id="text">connecting</div><script>
-const image = document.getElementById("image");
-const text = document.getElementById("text");
+img{max-width:100%;max-height:80vh}
+#menu{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;align-items:center;padding:8px}
+label{display:flex;gap:6px;align-items:center}
+select,button{font:inherit;padding:4px 10px}
+#error{color:#f88}
+pre{display:inline-block;text-align:left;margin:0 8px}</style></head>
+<body><img id="image" alt="camera image"><div id="text">connecting</div>
+<div id="menu">
+<label>Size <select name="size"><option>320x240<option>640x480<option>1024x768
+<option>1280x720<option>1600x1200<option>2048x1536</select></label>
+<label>Compression <input type="range" name="quality" min="8" max="63"><output></output></label>
+<label>Brightness <input type="range" name="brightness" min="-2" max="2"><output></output></label>
+<label><input type="checkbox" name="mirror">Mirror</label>
+<label><input type="checkbox" name="flip">Flip</label>
+<label><input type="checkbox" name="night">Night mode</label>
+<button id="status">Status</button><button id="restart">Restart</button>
+</div><div id="error"></div><pre id="details" hidden></pre><script>
+const get = (id) => document.getElementById(id);
+const image = get("image");
+const text = get("text");
+const inputs = document.querySelectorAll("#menu [name]");
 let refused = false;
 function open() {
   refused = false;
   image.src = `http://${location.hostname}:81/stream?${Date.now()}`;
 }
 image.onerror = () => { refused = true; };
+function number(input) {
+  const output = input.parentElement.querySelector("output");
+  if (output) output.textContent = input.value;
+}
+// Shows the settings of the camera. A different client can change them too.
+function show(camera) {
+  for (const input of inputs) {
+    if (input.type === "checkbox") input.checked = camera[input.name] === 1;
+    else input.value = camera[input.name];
+    number(input);
+  }
+}
+let sending = 0;
+async function send(path) {
+  sending++;
+  try {
+    const answer = await fetch(path, {method: "POST", signal: AbortSignal.timeout(8000)});
+    const json = await answer.json();
+    get("error").textContent = json.error || "";
+    return json;
+  } catch (error) {
+    get("error").textContent = "the camera did not answer, try again";
+    return {};
+  } finally {
+    sending--;
+  }
+}
+for (const input of inputs) {
+  input.oninput = () => { number(input); input.moving = true; };
+  input.onchange = async () => {
+    input.moving = false;
+    const value = input.type === "checkbox" ? Number(input.checked) : input.value;
+    const camera = await send(`/set?${input.name}=${value}`);
+    if (camera.size) show(camera);
+  };
+}
+get("status").onclick = () => { get("details").hidden = !get("details").hidden; };
+get("restart").onclick = () => {
+  if (confirm("Restart the camera? All settings return to the start values.")) send("/restart");
+};
 async function check() {
   try {
     const answer = await fetch("/status", {signal: AbortSignal.timeout(4000)});
-    const {camera, stream, wifi_rssi} = await answer.json();
+    const status = await answer.json();
+    const {camera, stream, wifi_rssi} = status;
+    get("details").textContent = JSON.stringify(status, null, 2);
+    // Do not move a control that the user holds.
+    if (camera && !sending && ![...inputs].some((input) => input.moving)) show(camera);
     if (refused && stream.active) {
       text.textContent = "a different viewer uses the camera";
     } else if (!stream.active) {
@@ -50,9 +112,9 @@ async function check() {
   setTimeout(check, 2000);
 }
 open();
-setTimeout(check, 2000);
+setTimeout(check, 500);
 </script></body></html>
-)";
+)HTML";
 
 esp_err_t onPage(httpd_req_t *request) {
   httpd_resp_set_type(request, "text/html");
